@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Medical Device - Slave View</title>
+    <script src="/vendor/socket.io.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0a1a2a;
+            --panel-bg: #0f253a;
+            --panel-border: #1a3a5a;
+            --sidebar-bg: #081220;
+            --icon-bg: #142d47;
+            --icon-active: #2a5a8c;
+            --text-primary: #e0f0ff;
+            --text-secondary: #a0c0e0;
+            --accent-blue: #3a8de0;
+            --cvp-light-blue: #90D5FF;
+            --accent-green: #4caf50;
+            --accent-orange: #ff9800;
+            --accent-red: #f44336;
+            --accent-purple: #9c27b0;
+            --bright-green: #00FF08;
+            --bright-yellow: #FFFF00;
+            --bright-red: #FF0000;
+            --status-connected: #4CAF50;
+            --status-disconnected: #F44336;
+            --status-connecting: #FFC107;
+            --preload-color: #00ffff;
+            --afterload-color: #ffcc00;
+            --lung-color: #3399ff;
+            --contractility-color: #00ff66;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Calibri', Arial, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* Sidebar - keep this as is */
+        .sidebar {
+            width: 55px;
+            background-color: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 15px;
+            border-right: 1px solid var(--panel-border);
+        }
+
+        .sidebar-icon {
+            width: 40px;
+            height: 40px;
+            margin: 8px 0;
+            background-color: var(--icon-bg);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .sidebar-icon.active {
+            background-color: var(--icon-active);
+            box-shadow: 0 0 0 2px var(--accent-blue);
+        }
+
+        .sidebar-icon:hover {
+            background-color: var(--icon-active);
+        }
+
+        .sidebar-icon img {
+            width: 20px;
+            height: 20px;
+            filter: brightness(0) invert(0.9);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            grid-template-rows: auto 1fr 1fr;
+            gap: 5px;
+            padding: 5px;
+        }
+
+        .top-row-container {
+            grid-column: 1 / span 2;
+            grid-row: 1;
+            display: flex;
+            gap: 5px;
+        }
+
+        /* Notes Panel - keep this as is */
+        .notes-panel {
+            flex: 2;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            border: 1px solid var(--panel-border);
+            border-top: 3px solid var(--accent-purple);
+            padding: 8px 12px;
+            height: 120px;
+            overflow: hidden;
+        }
+
+        .notes-content {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            border: none;
+            color: white;
+            font-family: inherit;
+            font-size: 22px;
+            resize: none;
+            outline: none;
+        }
+
+        .patient-info-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 15px;
+            padding-right: 15px;
+        }
+
+        .patient-data {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .patient-data-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .patient-data-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 120px;
+        }
+
+        .gender-icon {
+            width: 80px;
+            height: 80px;
+            background-color: var(--icon-bg);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .gender-icon img {
+            width: 50px;
+            height: 70px;
+            filter: brightness(0) invert(0.9);
+        }
+
+        .patient-data {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .patient-data-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .patient-data-label {
+            font-size: 16px;
+            color: var(--text-secondary);
+        }
+
+        .patient-data-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: var(--text-primary);
+        }
+
+        .patient-data-unit {
+            font-size: 16px;
+            color: var(--text-secondary);
+        }
+
+        /* Panel Sizing - keep this as is */
+        .panel {
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            border: 1px solid var(--panel-border);
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Specific panel sizing - keep this as is */
+        .panel-1 {
+            grid-column: 1;
+            grid-row: 2 / span 2;
+            border-top: 3px solid var(--accent-green);
+        }
+        
+        .panel-2 {
+            grid-column: 2;
+            grid-row: 2;
+            border-top: 3px solid var(--accent-blue);
+        }
+        
+        .panel-3 {
+            grid-column: 2;
+            grid-row: 3;
+            border-top: 3px solid var(--accent-orange);
+        }
+
+        /* Imaging Panel Styles */
+        .image-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #0a1420;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            image-rendering: optimizeQuality;
+        }
+
+        .placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .placeholder-icon {
+            font-size: 40px;
+            margin-bottom: 5px;
+        }
+
+        .placeholder-text {
+            font-size: 14px;
+        }
+
+        /* UPDATED HEMODYNAMICS PANEL STYLING */
+        .hemodynamics-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: #000;
+            border-radius: 6px;
+        }
+
+        .hemo-content {
+            display: flex;
+            flex: 1;
+            min-height: 0; /* Fix for flexbox in Chrome */
+        }
+
+        /* Graph area styling */
+        .graph-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #050a10;
+            height: 100%;
+            min-width: 0;
+        }
+
+        .graph-container {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            position: relative;
+            background-color: #000;
+        }
+
+        #waveform-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* UPDATED RIGHT PANEL WITH PiCCO-LIKE CELLS */
+        .right-panel {
+            width: 250px;
+            flex-shrink: 0;
+            border-left: 3px solid var(--panel-border);
+            display: flex;
+            flex-direction: column;
+            background-color: #0a1420;
+            height: 100%;
+        }
+
+        .right-panel-vitals {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-rows: repeat(4, 1fr);
+        }
+
+        .vital-cell {
+            background-color: #0a1420;
+            border-top: 3px solid var(--panel-border);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .right-panel-vitals .vital-cell:first-child {
+            border-top: none;
+        }
+
+        .vital-cell .label {
+            position: absolute;
+            top: 8px;
+            left: 12px;
+            font-size: 1.4em;
+        }
+
+        .vital-cell .unit {
+            position: absolute;
+            top: 8px;
+            right: 12px;
+            font-size: 1.2em;
+        }
+
+        .vital-cell .value {
+            font-size: 3.5em;
+            align-items: center;
+        }
+
+        .vital-hr .value,
+        .vital-spo2 .value {
+            font-size: 4.5em;
+        }
+
+        .vital-cell .value-container {
+            display: flex;
+            align-items: center;
+            gap: 8px; /* Adjust this value to increase/decrease spacing */
+        }
+
+        .vital-cell .mean-value {
+            font-size: 2em;
+            margin-left: 10px;
+        }
+
+        /* Color classes for vital signs */
+        .vital-hr { color: var(--bright-green); }
+        .vital-spo2 { color: var(--bright-yellow); }
+        .vital-bp { color: var(--bright-red); }
+        .vital-pap { color: var(--accent-blue); }
+        .vital-cvpm { color: var(--cvp-light-blue); }
+        .vital-pawp { color: #FFFFFF; }
+        .vital-grey { color: #b0b0b0; }
+
+        /* Bottom CVP waveform row aligns with CVPm/PAWP (mild divider like canvas bands) */
+        .bottom-vitals {
+            height: 120px;
+            flex-shrink: 0;
+            display: flex;
+            border-top: 1px solid #1a2838;
+            background-color: var(--sidebar-bg);
+            width: 100%;
+        }
+
+        .bottom-item {
+            flex: 1;
+            position: relative;
+            border-right: 3px solid var(--panel-border);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .bottom-item:last-child {
+            border-right: none;
+        }
+
+        .bottom-item-header {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            right: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .bottom-item .label {
+            position: static;
+            font-size: 1.25em;
+            line-height: 1.1;
+            white-space: nowrap;
+        }
+
+        .bottom-item .value {
+            font-size: 3.2em;
+            margin-top: 12px;
+        }
+
+        .bottom-item .unit {
+            position: static;
+            font-size: 1.05em;
+            line-height: 1.1;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* New styles for side-by-side items */
+        .side-by-side-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        .side-by-side-item {
+            flex: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .side-by-side-item:first-child {
+            border-right: 3px solid var(--panel-border);
+        }
+
+        .side-by-side-item .label {
+            position: absolute;
+            top: 10px;
+            left: 12px;
+            font-size: 1.2em;
+        }
+
+        .side-by-side-item .value {
+            font-size: 3.4em;
+            margin-top: 15px;
+        }
+
+        .side-by-side-item .unit {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 1.0em;
+        }
+
+        /* Swan-Ganz Panel */
+        .swan-ganz-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 5px;
+            width: 100%;
+            height: 100%;
+            padding: 5px;
+        }
+
+        .swan-ganz-cell {
+            background-color: #1e1e1e;
+            border-radius: 6px;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            grid-template-rows: auto 1fr;
+            padding: 4px 6px;
+            gap: 1px 4px;
+            overflow: hidden;
+            font-weight: bold;
+        }
+
+        .swan-ganz-cell .label {
+            grid-column: 1;
+            grid-row: 1;
+            font-size: 15px;
+            line-height: 1.1;
+            align-self: start;
+        }
+
+        .swan-ganz-cell .unit {
+            grid-column: 2;
+            grid-row: 1;
+            font-size: 10px;
+            line-height: 1.1;
+            text-align: right;
+            align-self: start;
+            opacity: 0.9;
+            white-space: nowrap;
+        }
+
+        .swan-ganz-cell .value {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            line-height: 1;
+            text-align: center;
+            min-height: 0;
+            max-width: 100%;
+        }
+
+        .sg-co .label, .sg-co .unit, .sg-co .value { color: #ff9800; }
+        .sg-sv .label, .sg-sv .unit, .sg-sv .value { color: #ff9800; }
+        .sg-res .label, .sg-res .unit, .sg-res .value { color: #FFFFFF; }
+        .sg-lcw .label, .sg-lcw .unit, .sg-lcw .value,
+        .sg-lcwi .label, .sg-lcwi .unit, .sg-lcwi .value { color: #FF3333; }
+        .sg-lvsw .label, .sg-lvsw .unit, .sg-lvsw .value,
+        .sg-lvswi .label, .sg-lvswi .unit, .sg-lvswi .value { color: #FF7777; }
+        .sg-rcw .label, .sg-rcw .unit, .sg-rcw .value,
+        .sg-rcwi .label, .sg-rcwi .unit, .sg-rcwi .value { color: #3a8de0; }
+        .sg-rvsw .label, .sg-rvsw .unit, .sg-rvsw .value,
+        .sg-rvswi .label, .sg-rvswi .unit, .sg-rvswi .value { color: #64B5F6; }
+        .sg-index .label, .sg-index .unit, .sg-index .value { color: #ff9800; }
+
+        /* Status bar - keep this as is */
+        .status-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0px;
+            right: 0;
+            height: 18px;
+            background-color: var(--sidebar-bg);
+            border-top: 1px solid var(--panel-border);
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            font-size: 12px;
+            justify-content: space-between;
+        }
+
+        #connection-status {
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+
+        .status-connected { color: var(--status-connected); }
+        .status-disconnected { color: var(--status-disconnected); }
+        .status-connecting { color: var(--status-connecting); }
+
+        /* Update animation - keep this as is */
+        .highlight {
+            animation: highlight-pulse 0.5s ease;
+        }
+
+        @keyframes highlight-pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        :fullscreen {
+            background-color: var(--bg-color);
+        }
+        
+        :-webkit-full-screen {
+            background-color: var(--bg-color);
+        }
+        
+        :-moz-full-screen {
+            background-color: var(--bg-color);
+        }
+    </style>
+</head>
+<body ondblclick="toggleFullScreen()">
+    <div class="main-content">
+        <!-- NOTES PANEL - keep this as is -->
+        <div class="top-row-container">
+            <!-- Original notes panel -->
+            <div class="notes-panel">
+                <textarea class="notes-content" id="clinical-notes" placeholder="Clinical notes..." readonly></textarea>
+            </div>
+            
+            <!-- Patient info in empty space next to notes -->
+            <div class="patient-info-container">
+                <div class="gender-icon" id="gender-icon" onclick="toggleGender()">
+                    <img src="images/male.png" alt="Gender" id="gender-icon-img">
+                </div>
+                <div class="patient-data">
+                    <div class="patient-data-row">
+                        <div class="patient-data-item">
+                            <span class="patient-data-label">Weight:</span>
+                            <span class="patient-data-value" id="weight-value">70</span>
+                            <span class="patient-data-unit">kg</span>
+                        </div>
+                        <div class="patient-data-item">
+                            <span class="patient-data-label">Height:</span>
+                            <span class="patient-data-value" id="height-value">175</span>
+                            <span class="patient-data-unit">cm</span>
+                        </div>
+                    </div>
+                    <div class="patient-data-row">
+                        <div class="patient-data-item">
+                            <span class="patient-data-label">BSA:</span>
+                            <span class="patient-data-value" id="bsa-value">1.8</span>
+                            <span class="patient-data-unit">m²</span>
+                        </div>
+                        <div class="patient-data-item">
+                            <span class="patient-data-label">PBW:</span>
+                            <span class="patient-data-value" id="pbw-value">70</span>
+                            <span class="patient-data-unit">kg</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- UPDATED HEMODYNAMICS PANEL -->
+        <div class="panel panel-1">
+            <div class="hemodynamics-container">
+                <div class="hemo-content">
+                    <!-- Left graph area: ECG/SpO2/BP/SG + CVP (bottom row aligned with CVPm/PAWP) -->
+                    <div class="graph-area">
+                        <div class="graph-container">
+                            <canvas id="waveform-canvas" aria-label="ECG, SpO₂, BP, Swan-Ganz, and CVP waveforms"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Right parameter panel: HR/SpO2/BP/PAP + CVPm/PAWP aligned below -->
+                    <div class="right-panel">
+                        <div class="right-panel-vitals">
+                            <div class="vital-cell vital-hr">
+                                <div class="label">HR</div>
+                                <div class="unit">BPM</div>
+                                <div class="value" id="hr-value">72</div>
+                            </div>
+                            <div class="vital-cell vital-spo2">
+                                <div class="label">SpO₂</div>
+                                <div class="unit">%</div>
+                                <div class="value" id="spo2-value">100</div>
+                                <!-- ScvO2 disabled
+                                <div class="side-by-side-container">
+                                    <div class="side-by-side-item">
+                                        <div class="label">SpO₂</div>
+                                        <div class="unit">%</div>
+                                        <div class="value" id="spo2-value">100</div>
+                                    </div>
+                                    <div class="side-by-side-item" style="color:#00FFFF;">
+                                        <div class="label">ScvO₂</div>
+                                        <div class="unit">%</div>
+                                        <div class="value" id="scvo₂-value">98</div>
+                                    </div>
+                                </div>
+                                -->
+                            </div>
+                            <div class="vital-cell vital-bp">
+                                <div class="label">BP</div>
+                                <div class="unit">mmHg</div>
+                                <div class="value-container">
+                                    <div class="value" id="bp-value">120/80</div>
+                                    <div class="mean-value" id="bp-mean">(93)</div>
+                                </div>
+                            </div>
+                            <div class="vital-cell vital-pap">
+                                <div class="label">PAP</div>
+                                <div class="unit">mmHg</div>
+                                <div class="value-container">
+                                    <div class="value" id="pap-value">25/10</div>
+                                    <div class="mean-value" id="pap-mean">(15)</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bottom-vitals">
+                            <!-- Swapped order: CVPm then PAWP -->
+                            <div class="bottom-item vital-cvpm">
+                                <div class="bottom-item-header">
+                                    <div class="label">CVPm</div>
+                                    <div class="unit">mmHg</div>
+                                </div>
+                                <div class="value" id="CVPm-value">4</div>
+                            </div>
+                            <div class="bottom-item vital-pawp">
+                                <div class="bottom-item-header">
+                                    <div class="label">PAWP</div>
+                                    <div class="unit">mmHg</div>
+                                </div>
+                                <div class="value" id="PAWP-value">5</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SWAN-GANZ PANEL -->
+        <div class="panel panel-2">
+            <div class="swan-ganz-panel">
+                <div class="swan-ganz-cell sg-co">
+                    <span class="label">CO</span><span class="unit">l/min</span><span class="value" id="swan-ganz-co">5.0</span>
+                </div>
+                <div class="swan-ganz-cell sg-sv">
+                    <span class="label">SV</span><span class="unit">ml</span><span class="value" id="swan-ganz-sv">70</span>
+                </div>
+                <div class="swan-ganz-cell sg-res">
+                    <span class="label">SVR</span><span class="unit">DS/cm5</span><span class="value" id="swan-ganz-svr">1200</span>
+                </div>
+                <div class="swan-ganz-cell sg-res">
+                    <span class="label">PVR</span><span class="unit">DS/cm5</span><span class="value" id="swan-ganz-pvr">200</span>
+                </div>
+                <div class="swan-ganz-cell sg-index">
+                    <span class="label">CI</span><span class="unit">l/min/m2</span><span class="value" id="swan-ganz-ci">2.8</span>
+                </div>
+                <div class="swan-ganz-cell sg-index">
+                    <span class="label">SI</span><span class="unit">ml/m2</span><span class="value" id="swan-ganz-si">40</span>
+                </div>
+                <div class="swan-ganz-cell sg-res">
+                    <span class="label">SVRI</span><span class="unit">DSm2/cm5</span><span class="value" id="swan-ganz-svri">2000</span>
+                </div>
+                <div class="swan-ganz-cell sg-res">
+                    <span class="label">PVRI</span><span class="unit">DSm2/cm5</span><span class="value" id="swan-ganz-pvri">300</span>
+                </div>
+                <div class="swan-ganz-cell sg-lcw">
+                    <span class="label">LCW</span><span class="unit">kg-m</span><span class="value" id="swan-ganz-lcw">3.80</span>
+                </div>
+                <div class="swan-ganz-cell sg-lvsw">
+                    <span class="label">LVSW</span><span class="unit">g-m</span><span class="value" id="swan-ganz-lvsw">81.00</span>
+                </div>
+                <div class="swan-ganz-cell sg-rcw">
+                    <span class="label">RCW</span><span class="unit">kg-m</span><span class="value" id="swan-ganz-rcw">0.70</span>
+                </div>
+                <div class="swan-ganz-cell sg-rvsw">
+                    <span class="label">RVSW</span><span class="unit">g-m</span><span class="value" id="swan-ganz-rvsw">12.00</span>
+                </div>
+                <div class="swan-ganz-cell sg-lcwi">
+                    <span class="label">LCWI</span><span class="unit">kg-m/m2</span><span class="value" id="swan-ganz-lcwi">2.15</span>
+                </div>
+                <div class="swan-ganz-cell sg-lvswi">
+                    <span class="label">LVSWI</span><span class="unit">g-m/m2</span><span class="value" id="swan-ganz-lvswi">56.00</span>
+                </div>
+                <div class="swan-ganz-cell sg-rcwi">
+                    <span class="label">RCWI</span><span class="unit">kg-m/m2</span><span class="value" id="swan-ganz-rcwi">0.39</span>
+                </div>
+                <div class="swan-ganz-cell sg-rvswi">
+                    <span class="label">RVSWI</span><span class="unit">g-m/m2</span><span class="value" id="swan-ganz-rvswi">7.50</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- IMAGING PANEL -->
+        <div class="panel panel-3">
+            <div class="image-container" id="imaging-panel">
+                <div class="placeholder">
+                    <div class="placeholder-icon">🩻</div>
+                    <div class="placeholder-text">No image selected</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status bar - keep this as is -->
+    <div class="status-bar">
+        <div id="connection-status" class="status-connected">● CONNECTED</div>
+        <div id="datetime">15-NOV-2023 14:30:45</div>
+    </div>
+
+    <script>
+        // Waveform canvas — ECG + SpO₂ pleth + BP art line + Swan-Ganz catheter; 6 s window
+        let waveformMonitor = null;
+
+        const WaveformMonitor = (function () {
+            const BG = '#000000';
+            const DIVIDER = '#1a2838';
+            const VISIBLE_SECONDS = 6;
+
+            const ECG_TEMPLATE = [
+                [0.000, 0.00],
+                [0.050, 0.00],
+                [0.070, 0.06],
+                [0.095, 0.17],
+                [0.120, 0.05],
+                [0.150, 0.00],
+                [0.175, -0.07],
+                [0.195, 1.00],
+                [0.210, -0.22],
+                [0.235, 0.00],
+                [0.280, 0.00],
+                [0.320, 0.14],
+                [0.370, 0.34],
+                [0.430, 0.20],
+                [0.500, 0.06],
+                [0.580, 0.00],
+                [1.000, 0.00],
+            ];
+
+            // ST-elevation morphology: elevated ST segment after QRS before T
+            const ECG_ST_ELEVATION_TEMPLATE = [
+                [0.000, 0.00],
+                [0.050, 0.00],
+                [0.070, 0.06],
+                [0.095, 0.17],
+                [0.120, 0.05],
+                [0.150, 0.00],
+                [0.175, -0.07],
+                [0.195, 1.00],
+                [0.210, -0.18],
+                [0.230, 0.12],
+                [0.255, 0.30],
+                [0.300, 0.34],
+                [0.350, 0.42],
+                [0.400, 0.36],
+                [0.460, 0.22],
+                [0.520, 0.08],
+                [0.580, 0.00],
+                [1.000, 0.00],
+            ];
+
+            const ECG_PROFILES = new Set(['NORMAL', 'ST_ELEVATION']);
+            const ECG_TEMPLATES = {
+                NORMAL: ECG_TEMPLATE,
+                ST_ELEVATION: ECG_ST_ELEVATION_TEMPLATE,
+            };
+
+            // Pleth + BP: user-traced pulse waveform (normalized 0-1, shared template)
+            const PLETH_TEMPLATE = [
+                [0.000, 0.251],
+                [0.013, 0.352],
+                [0.027, 0.455],
+                [0.042, 0.550],
+                [0.056, 0.636],
+                [0.068, 0.719],
+                [0.090, 0.822],
+                [0.102, 0.887],
+                [0.119, 0.947],
+                [0.133, 0.977],
+                [0.153, 1.000],
+                [0.170, 0.987],
+                [0.187, 0.962],
+                [0.204, 0.917],
+                [0.217, 0.857],
+                [0.231, 0.797],
+                [0.248, 0.736],
+                [0.266, 0.656],
+                [0.283, 0.590],
+                [0.298, 0.550],
+                [0.315, 0.523],
+                [0.337, 0.510],
+                [0.353, 0.535],
+                [0.371, 0.555],
+                [0.396, 0.558],
+                [0.425, 0.545],
+                [0.450, 0.520],
+                [0.481, 0.493],
+                [0.501, 0.457],
+                [0.529, 0.432],
+                [0.564, 0.389],
+                [0.596, 0.339],
+                [0.631, 0.297],
+                [0.660, 0.259],
+                [0.691, 0.219],
+                [0.721, 0.181],
+                [0.746, 0.153],
+                [0.772, 0.123],
+                [0.799, 0.090],
+                [0.824, 0.060],
+                [0.851, 0.035],
+                [0.874, 0.018],
+                [0.898, 0.003],
+                [0.922, 0.000],
+                [0.945, 0.005],
+                [0.964, 0.023],
+                [0.974, 0.045],
+                [0.987, 0.075],
+                [0.997, 0.118],
+                [1.000, 0.251],
+            ];
+
+            // RA/CVP: user-traced waveform (normalized 0-1)
+            const RA_TEMPLATE = [
+                [0.000, 0.363],
+                [0.012, 0.388],
+                [0.027, 0.405],
+                [0.044, 0.408],
+                [0.058, 0.381],
+                [0.068, 0.353],
+                [0.077, 0.322],
+                [0.091, 0.284],
+                [0.104, 0.246],
+                [0.116, 0.208],
+                [0.130, 0.170],
+                [0.145, 0.138],
+                [0.159, 0.104],
+                [0.176, 0.080],
+                [0.193, 0.066],
+                [0.213, 0.062],
+                [0.226, 0.086],
+                [0.246, 0.121],
+                [0.253, 0.163],
+                [0.261, 0.194],
+                [0.271, 0.232],
+                [0.275, 0.259],
+                [0.279, 0.304],
+                [0.286, 0.346],
+                [0.292, 0.381],
+                [0.294, 0.419],
+                [0.300, 0.460],
+                [0.304, 0.505],
+                [0.308, 0.543],
+                [0.311, 0.578],
+                [0.313, 0.619],
+                [0.321, 0.657],
+                [0.327, 0.695],
+                [0.333, 0.734],
+                [0.340, 0.785],
+                [0.350, 0.830],
+                [0.358, 0.882],
+                [0.369, 0.920],
+                [0.377, 0.955],
+                [0.393, 0.983],
+                [0.418, 1.000],
+                [0.439, 0.990],
+                [0.453, 0.945],
+                [0.464, 0.893],
+                [0.468, 0.855],
+                [0.476, 0.810],
+                [0.485, 0.768],
+                [0.501, 0.744],
+                [0.520, 0.727],
+                [0.540, 0.737],
+                [0.559, 0.754],
+                [0.582, 0.775],
+                [0.596, 0.765],
+                [0.605, 0.720],
+                [0.617, 0.668],
+                [0.629, 0.633],
+                [0.640, 0.581],
+                [0.652, 0.533],
+                [0.663, 0.491],
+                [0.683, 0.433],
+                [0.696, 0.384],
+                [0.712, 0.332],
+                [0.727, 0.287],
+                [0.743, 0.246],
+                [0.756, 0.211],
+                [0.770, 0.170],
+                [0.787, 0.131],
+                [0.801, 0.086],
+                [0.820, 0.048],
+                [0.843, 0.021],
+                [0.867, 0.000],
+                [0.894, 0.000],
+                [0.909, 0.024],
+                [0.925, 0.052],
+                [0.936, 0.080],
+                [0.950, 0.121],
+                [0.957, 0.156],
+                [0.965, 0.187],
+                [0.975, 0.218],
+                [0.979, 0.263],
+                [0.988, 0.298],
+                [1.000, 0.363],
+            ];
+
+            // RV: user-traced waveform (normalized 0-1)
+            const RV_TEMPLATE = [
+                [0.000, 0.227],
+                [0.064, 0.263],
+                [0.099, 0.304],
+                [0.149, 0.364],
+                [0.177, 0.432],
+                [0.199, 0.507],
+                [0.213, 0.576],
+                [0.234, 0.647],
+                [0.255, 0.722],
+                [0.269, 0.786],
+                [0.291, 0.854],
+                [0.312, 0.910],
+                [0.326, 0.953],
+                [0.340, 0.977],
+                [0.418, 1.000],
+                [0.468, 0.938],
+                [0.489, 0.872],
+                [0.504, 0.807],
+                [0.518, 0.728],
+                [0.525, 0.657],
+                [0.539, 0.574],
+                [0.546, 0.480],
+                [0.560, 0.392],
+                [0.574, 0.300],
+                [0.596, 0.220],
+                [0.617, 0.159],
+                [0.638, 0.092],
+                [0.667, 0.047],
+                [0.745, 0.000],
+                [0.830, 0.047],
+                [0.865, 0.098],
+                [0.879, 0.137],
+                [0.901, 0.169],
+                [0.915, 0.190],
+                [0.957, 0.206],
+                [1.000, 0.227],
+            ];
+
+            // PA: traced + refined — steep upstroke, sharp peak, dicrotic notch, long diastolic tail
+            const PA_TEMPLATE = [
+                [0.000, 0.00],
+                [0.012, 0.04],
+                [0.028, 0.16],
+                [0.048, 0.38],
+                [0.072, 0.68],
+                [0.095, 0.90],
+                [0.118, 0.98],
+                [0.148, 1.00],
+                [0.168, 0.84],
+                [0.188, 0.72],
+                [0.212, 0.64],
+                [0.248, 0.70],
+                [0.282, 0.66],
+                [0.318, 0.60],
+                [0.370, 0.54],
+                [0.440, 0.48],
+                [0.530, 0.40],
+                [0.640, 0.30],
+                [0.760, 0.18],
+                [0.880, 0.08],
+                [1.000, 0.00],
+            ];
+
+            // PAWP: user-traced wedge pressure waveform (normalized 0-1)
+            const PAWP_TEMPLATE = [
+                [0.000, 0.358],
+                [0.011, 0.392],
+                [0.018, 0.433],
+                [0.026, 0.475],
+                [0.031, 0.517],
+                [0.037, 0.567],
+                [0.043, 0.617],
+                [0.048, 0.667],
+                [0.055, 0.708],
+                [0.060, 0.750],
+                [0.067, 0.792],
+                [0.073, 0.842],
+                [0.080, 0.883],
+                [0.087, 0.917],
+                [0.093, 0.942],
+                [0.100, 0.950],
+                [0.106, 0.933],
+                [0.112, 0.883],
+                [0.117, 0.825],
+                [0.122, 0.767],
+                [0.126, 0.708],
+                [0.132, 0.633],
+                [0.138, 0.583],
+                [0.143, 0.542],
+                [0.150, 0.525],
+                [0.160, 0.508],
+                [0.168, 0.500],
+                [0.178, 0.483],
+                [0.184, 0.467],
+                [0.191, 0.408],
+                [0.194, 0.358],
+                [0.199, 0.300],
+                [0.203, 0.233],
+                [0.207, 0.175],
+                [0.212, 0.125],
+                [0.218, 0.083],
+                [0.226, 0.050],
+                [0.235, 0.050],
+                [0.243, 0.058],
+                [0.253, 0.067],
+                [0.262, 0.092],
+                [0.272, 0.108],
+                [0.279, 0.142],
+                [0.288, 0.167],
+                [0.295, 0.200],
+                [0.306, 0.233],
+                [0.316, 0.267],
+                [0.323, 0.317],
+                [0.333, 0.350],
+                [0.341, 0.400],
+                [0.348, 0.450],
+                [0.354, 0.508],
+                [0.358, 0.567],
+                [0.361, 0.642],
+                [0.367, 0.683],
+                [0.376, 0.700],
+                [0.384, 0.717],
+                [0.392, 0.717],
+                [0.400, 0.717],
+                [0.406, 0.700],
+                [0.413, 0.683],
+                [0.418, 0.633],
+                [0.425, 0.592],
+                [0.431, 0.550],
+                [0.436, 0.517],
+                [0.442, 0.483],
+                [0.449, 0.433],
+                [0.455, 0.375],
+                [0.462, 0.342],
+                [0.469, 0.325],
+                [0.478, 0.325],
+                [0.487, 0.333],
+                [0.496, 0.358],
+                [0.502, 0.400],
+                [0.509, 0.433],
+                [0.514, 0.492],
+                [0.520, 0.533],
+                [0.525, 0.592],
+                [0.530, 0.642],
+                [0.536, 0.683],
+                [0.540, 0.733],
+                [0.547, 0.717],
+                [0.555, 0.717],
+                [0.564, 0.717],
+                [0.573, 0.725],
+                [0.583, 0.742],
+                [0.589, 0.775],
+                [0.594, 0.825],
+                [0.600, 0.875],
+                [0.607, 0.900],
+                [0.612, 0.875],
+                [0.618, 0.817],
+                [0.621, 0.750],
+                [0.625, 0.675],
+                [0.629, 0.583],
+                [0.631, 0.508],
+                [0.634, 0.425],
+                [0.641, 0.358],
+                [0.650, 0.317],
+                [0.662, 0.275],
+                [0.672, 0.242],
+                [0.682, 0.217],
+                [0.691, 0.200],
+                [0.699, 0.183],
+                [0.709, 0.175],
+                [0.719, 0.175],
+                [0.728, 0.175],
+                [0.737, 0.183],
+                [0.745, 0.183],
+                [0.755, 0.200],
+                [0.764, 0.208],
+                [0.773, 0.233],
+                [0.782, 0.250],
+                [0.792, 0.275],
+                [0.802, 0.317],
+                [0.810, 0.350],
+                [0.820, 0.383],
+                [0.828, 0.425],
+                [0.838, 0.467],
+                [0.847, 0.517],
+                [0.855, 0.567],
+                [0.863, 0.608],
+                [0.871, 0.642],
+                [0.878, 0.700],
+                [0.888, 0.742],
+                [0.895, 0.750],
+                [0.904, 0.733],
+                [0.912, 0.708],
+                [0.920, 0.683],
+                [0.926, 0.633],
+                [0.932, 0.583],
+                [0.939, 0.533],
+                [0.946, 0.492],
+                [0.952, 0.425],
+                [0.959, 0.383],
+                [0.968, 0.350],
+                [0.978, 0.333],
+                [0.988, 0.333],
+                [0.996, 0.358],
+                [1.000, 0.392]
+            ];
+
+            const SG_WAVEFORM_COLOR = '#3a8de0';
+            const CVP_WAVEFORM_COLOR = '#90D5FF';
+            const SG_PROFILES = new Set(['RA', 'RV', 'PA', 'PAWP']);
+            const SG_ROW_MARGIN = 0.08;
+            const SG_PROFILE_LAYOUT = {
+                RA: {
+                    amplitude: 0.78,
+                    midYFraction: 0.86,
+                    baseline: 0.36,
+                    swing: 0.50,
+                    template: 'RA',
+                    // Fixed amplitude — not scaled by CVPm
+                    quality: () => 0.60,
+                },
+                RV: {
+                    amplitude: 0.78,
+                    midYFraction: 0.86,
+                    baseline: -0.06,
+                    swing: 0.88,
+                    template: 'RV',
+                    // Fixed amplitude — not scaled by PAP_S
+                    quality: () => 1.0,
+                },
+                PA: {
+                    amplitude: 0.78,
+                    midYFraction: 0.88,
+                    baseline: 0.20,
+                    swing: 0.50,
+                    clipInsetTop: 2,
+                    template: 'PA',
+                    // Fixed amplitude — not scaled by PAP_S
+                    quality: () => 1.0,
+                },
+                PAWP: {
+                    amplitude: 0.30,
+                    midYFraction: 0.86,
+                    baseline: 0.22,
+                    swing: 0.48,
+                    smooth: true,
+                    smoothLoop: true,
+                    columnOversample: 12,
+                    template: 'PAWP',
+                    // Fixed amplitude — not scaled by PAWP
+                    quality: () => 0.30,
+                },
+            };
+            const SG_TEMPLATES = { RA: RA_TEMPLATE, RV: RV_TEMPLATE, PA: PA_TEMPLATE, PAWP: PAWP_TEMPLATE };
+
+            function applySgProfileLayout(trace, profile) {
+                const layout = SG_PROFILE_LAYOUT[profile] ?? SG_PROFILE_LAYOUT.RA;
+                trace.amplitude = layout.amplitude;
+                trace.midYFraction = layout.midYFraction;
+                trace.clipInsetTop = layout.clipInsetTop ?? 0;
+                trace.columnOversample = layout.columnOversample ?? 0;
+            }
+
+            function catmullRom(p0, p1, p2, p3, t) {
+                const t2 = t * t;
+                const t3 = t2 * t;
+                return 0.5 * (
+                    2 * p1 +
+                    (-p0 + p2) * t +
+                    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+                    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+                );
+            }
+
+            function sampleFromTemplateSmooth(template, phase, closed = false) {
+                phase = ((phase % 1) + 1) % 1;
+                const n = template.length;
+                if (n < 2) return 0;
+
+                const yAt = (idx) => template[Math.max(0, Math.min(n - 1, idx))][1];
+                const yWrap = (idx) => template[((idx % n) + n) % n][1];
+
+                for (let i = 0; i < n - 1; i++) {
+                    const a = template[i];
+                    const b = template[i + 1];
+                    if (phase >= a[0] && phase <= b[0]) {
+                        const span = b[0] - a[0];
+                        const t = span <= 0 ? 0 : (phase - a[0]) / span;
+                        if (closed) {
+                            return catmullRom(yWrap(i - 1), a[1], b[1], yWrap(i + 2), t);
+                        }
+                        const y0 = i > 0 ? yAt(i - 1) : a[1];
+                        const y3 = i + 2 < n ? yAt(i + 2) : b[1];
+                        return catmullRom(y0, a[1], b[1], y3, t);
+                    }
+                }
+                return template[n - 1][1];
+            }
+
+            function sampleFromTemplate(template, phase) {
+                phase = ((phase % 1) + 1) % 1;
+                for (let i = 0; i < template.length - 1; i++) {
+                    const a = template[i];
+                    const b = template[i + 1];
+                    if (phase >= a[0] && phase <= b[0]) {
+                        const span = b[0] - a[0];
+                        if (span <= 0) return a[1];
+                        const t = (phase - a[0]) / span;
+                        return a[1] + t * (b[1] - a[1]);
+                    }
+                }
+                return 0;
+            }
+
+            function sampleTracedWaveform(template, phase, quality, options = {}) {
+                const q = Math.max(0.25, Number(quality) || 0);
+                const shape = options.smooth
+                    ? sampleFromTemplateSmooth(template, phase, options.smoothLoop)
+                    : sampleFromTemplate(template, phase);
+                const baseline = options.baseline ?? 0.36;
+                const swing = options.swing ?? 0.50;
+                return baseline + shape * swing * q;
+            }
+
+            function measureTemplateShapeBounds(template, options = {}) {
+                const steps = 512;
+                let min = Infinity;
+                let max = -Infinity;
+                for (let i = 0; i <= steps; i++) {
+                    const phase = i / steps;
+                    const shape = options.smooth
+                        ? sampleFromTemplateSmooth(template, phase, options.smoothLoop)
+                        : sampleFromTemplate(template, phase);
+                    min = Math.min(min, shape);
+                    max = Math.max(max, shape);
+                }
+                return { min, max };
+            }
+
+            function getSgRowSampleLimits(layout) {
+                const amp = layout.amplitude;
+                const mid = layout.midYFraction;
+                return {
+                    max: (mid - SG_ROW_MARGIN) / amp,
+                    min: (mid - 1 + SG_ROW_MARGIN) / amp,
+                };
+            }
+
+            function fitSgQuality(rawQ, layout, shapeBounds) {
+                const q = Math.max(0.25, Number(rawQ) || 0.25);
+                const { baseline, swing } = layout;
+                const { min: shapeMin, max: shapeMax } = shapeBounds;
+                const limits = getSgRowSampleLimits(layout);
+                let qMax = Infinity;
+
+                if (shapeMax > 0 && swing > 0) {
+                    const forPeak = (limits.max - baseline) / (shapeMax * swing);
+                    if (forPeak > 0) qMax = Math.min(qMax, forPeak * 0.98);
+                }
+
+                if (shapeMin > 0 && swing > 0) {
+                    const forTrough = (limits.min - baseline) / (shapeMin * swing);
+                    if (forTrough > 0) qMax = Math.min(qMax, forTrough * 0.98);
+                } else if (baseline < limits.min) {
+                    // Fixed trough (shape at minimum); final sample clamp handles draw.
+                }
+
+                if (!Number.isFinite(qMax) || qMax <= 0) return 0.25;
+                return Math.max(0.25, Math.min(q, qMax));
+            }
+
+            function sampleSgWaveform(template, phase, layout, vitals) {
+                const shapeBounds = layout.shapeBounds;
+                const q = fitSgQuality(layout.quality(vitals), layout, shapeBounds);
+                const limits = getSgRowSampleLimits(layout);
+                const sample = sampleTracedWaveform(template, phase, q, {
+                    baseline: layout.baseline,
+                    swing: layout.swing,
+                    smooth: layout.smooth,
+                    smoothLoop: layout.smoothLoop,
+                });
+                return Math.min(limits.max, Math.max(limits.min, sample));
+            }
+
+            Object.values(SG_PROFILE_LAYOUT).forEach((layout) => {
+                const template = SG_TEMPLATES[layout.template];
+                if (!template) return;
+                layout.shapeBounds = measureTemplateShapeBounds(template, {
+                    smooth: layout.smooth,
+                    smoothLoop: layout.smoothLoop,
+                });
+            });
+
+            function sampleTracedPulse(phase, quality, options = {}) {
+                return sampleTracedWaveform(PLETH_TEMPLATE, phase, quality, options);
+            }
+
+            // SpO₂ / BP art line — shared pulse morphology layout
+            const PULSE_TRACE_LAYOUT = {
+                midYFraction: 0.84,
+                baseline: 0.20,
+                swing: 0.52,
+            };
+
+            // Continuous CVP line — own layout; fixed shape (not scaled by CVPm)
+            // Morphology still uses RA_TEMPLATE; tune these without changing SG RA buttons.
+            const CVP_TRACE_LAYOUT = {
+                amplitude: 0.50,
+                midYFraction: 0.86,
+                baseline: 0.36,
+                swing: 0.50,
+                // Constant quality so the wave looks the same across all scenarios
+                quality: () => 0.5,
+            };
+
+            // Bottom canvas band height — keep in sync with .bottom-vitals height
+            const CVP_BAND_HEIGHT_PX = 120;
+
+            const TRACES = [
+                {
+                    id: 'ecg',
+                    color: '#00FF08',
+                    lineWidth: 1.5,
+                    amplitude: 0.40,
+                    peakPick: true,
+                    sample(phase, vitals) {
+                        const profile = ECG_PROFILES.has(vitals.ecgProfile)
+                            ? vitals.ecgProfile
+                            : 'NORMAL';
+                        const template = ECG_TEMPLATES[profile] || ECG_TEMPLATE;
+                        return sampleFromTemplate(template, phase);
+                    },
+                },
+                {
+                    id: 'pleth',
+                    color: '#FFFF00',
+                    lineWidth: 2,
+                    amplitude: 0.6,
+                    midYFraction: PULSE_TRACE_LAYOUT.midYFraction,
+                    peakPick: false,
+                    columnSample: 'mid',
+                    sample(phase, vitals) {
+                        return sampleTracedPulse(phase, vitals.spo2 / 100, {
+                            baseline: PULSE_TRACE_LAYOUT.baseline,
+                            swing: PULSE_TRACE_LAYOUT.swing,
+                        });
+                    },
+                },
+                {
+                    id: 'bp',
+                    color: '#FF0000',
+                    lineWidth: 2,
+                    amplitude: 0.6,
+                    midYFraction: PULSE_TRACE_LAYOUT.midYFraction,
+                    peakPick: false,
+                    columnSample: 'mid',
+                    sample(phase, vitals) {
+                        return sampleTracedPulse(phase, vitals.spo2 / 100, {
+                            baseline: PULSE_TRACE_LAYOUT.baseline,
+                            swing: PULSE_TRACE_LAYOUT.swing,
+                        });
+                    },
+                },
+                {
+                    id: 'sg',
+                    color: SG_WAVEFORM_COLOR,
+                    lineWidth: 2,
+                    amplitude: SG_PROFILE_LAYOUT.RA.amplitude,
+                    midYFraction: SG_PROFILE_LAYOUT.RA.midYFraction,
+                    peakPick: false,
+                    columnSample: 'mid',
+                    sample(phase, vitals) {
+                        const profile = vitals.catheterProfile;
+                        const layout = SG_PROFILE_LAYOUT[profile];
+                        if (!layout || !layout.template) return 0.35;
+                        const template = SG_TEMPLATES[layout.template];
+                        if (!template) return 0.35;
+                        return sampleSgWaveform(template, phase, layout, vitals);
+                    },
+                },
+                {
+                    id: 'cvp',
+                    color: CVP_WAVEFORM_COLOR,
+                    lineWidth: 2,
+                    amplitude: CVP_TRACE_LAYOUT.amplitude,
+                    midYFraction: CVP_TRACE_LAYOUT.midYFraction,
+                    peakPick: false,
+                    columnSample: 'mid',
+                    fixedBottomBand: true,
+                    sample(phase, vitals) {
+                        return sampleTracedWaveform(
+                            RA_TEMPLATE,
+                            phase,
+                            CVP_TRACE_LAYOUT.quality(vitals),
+                            {
+                                baseline: CVP_TRACE_LAYOUT.baseline,
+                                swing: CVP_TRACE_LAYOUT.swing,
+                            }
+                        );
+                    },
+                },
+            ];
+
+            function WaveformMonitor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.hr = 80;
+                this.spo2 = 98;
+                this.bpS = 120;
+                this.bpD = 80;
+                this.cvpm = 5;
+                this.papS = 25;
+                this.papD = 9;
+                this.pawp = 9;
+                this.catheterProfile = 'RA';
+                this.ecgProfile = 'NORMAL';
+                this.traceTime = 0;
+                this.buffers = TRACES.map(() => []);
+                this.width = 0;
+                this.height = 0;
+                this.timePerPixel = VISIBLE_SECONDS / 300;
+                this.scrollRemainder = 0;
+                this.lastFrameMs = 0;
+
+                this.vitals = () => ({
+                    hr: this.hr,
+                    spo2: this.spo2,
+                    bpS: this.bpS,
+                    bpD: this.bpD,
+                    cvpm: this.cvpm,
+                    papS: this.papS,
+                    papD: this.papD,
+                    pawp: this.pawp,
+                    catheterProfile: this.catheterProfile,
+                    ecgProfile: this.ecgProfile,
+                });
+
+                this.resize = () => {
+                    const rect = canvas.getBoundingClientRect();
+                    const w = Math.max(2, Math.floor(rect.width));
+                    const h = Math.max(2, Math.floor(rect.height));
+                    if (w === this.width && h === this.height && canvas.width > 1) return;
+
+                    this.width = w;
+                    this.height = h;
+                    const dpr = window.devicePixelRatio || 1;
+                    canvas.width = Math.floor(w * dpr);
+                    canvas.height = Math.floor(h * dpr);
+                    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    this.timePerPixel = VISIBLE_SECONDS / w;
+                    this.prefill();
+                };
+
+                this.sampleTraceAtTime = (trace, t) => {
+                    if (this.hr <= 0) return 0;
+                    const period = 60 / this.hr;
+                    const phase = (t % period) / period;
+                    return trace.sample(phase, this.vitals());
+                };
+
+                this.sampleColumnValue = (trace, t0) => {
+                    const t1 = t0 + this.timePerPixel;
+                    if (trace.columnSample === 'mid') {
+                        const oversample = trace.columnOversample || 0;
+                        if (oversample > 1) {
+                            let sum = 0;
+                            for (let i = 0; i < oversample; i++) {
+                                const t = t0 + (this.timePerPixel * (i + 0.5)) / oversample;
+                                sum += this.sampleTraceAtTime(trace, t);
+                            }
+                            return sum / oversample;
+                        }
+                        return this.sampleTraceAtTime(trace, t0 + this.timePerPixel * 0.5);
+                    }
+
+                    const period = this.hr > 0 ? 60 / this.hr : 1;
+                    const steps = Math.max(24, Math.ceil(this.timePerPixel * period * 120));
+                    let best = 0;
+                    let bestAbs = 0;
+                    let maxPositive = 0;
+
+                    for (let i = 0; i <= steps; i++) {
+                        const v = this.sampleTraceAtTime(trace, t0 + ((t1 - t0) * i) / steps);
+                        if (trace.peakPick) {
+                            const abs = Math.abs(v);
+                            if (abs > bestAbs) {
+                                bestAbs = abs;
+                                best = v;
+                            }
+                        } else {
+                            maxPositive = Math.max(maxPositive, v);
+                        }
+                    }
+
+                    return trace.peakPick ? best : maxPositive;
+                };
+
+                this.prefill = () => {
+                    const startTime = this.traceTime;
+                    this.buffers = TRACES.map(() => new Array(this.width).fill(0));
+                    for (let i = 0; i < this.width; i++) {
+                        const t0 = startTime + i * this.timePerPixel;
+                        TRACES.forEach((trace, idx) => {
+                            this.buffers[idx][i] = this.sampleColumnValue(trace, t0);
+                        });
+                    }
+                    this.traceTime = startTime + this.width * this.timePerPixel;
+                    this.draw();
+                };
+
+                this.pushSample = () => {
+                    const t0 = this.traceTime;
+                    this.traceTime += this.timePerPixel;
+                    TRACES.forEach((trace, idx) => {
+                        const value = this.sampleColumnValue(trace, t0);
+                        if (this.buffers[idx].length >= this.width) {
+                            this.buffers[idx].shift();
+                        }
+                        this.buffers[idx].push(value);
+                    });
+                };
+
+                this.draw = () => {
+                    const { ctx, width, height, buffers } = this;
+                    ctx.fillStyle = BG;
+                    ctx.fillRect(0, 0, width, height);
+
+                    const upperCount = TRACES.length - 1;
+                    const bottomH = Math.min(CVP_BAND_HEIGHT_PX, Math.max(60, height * 0.28));
+                    const upperH = Math.max(1, height - bottomH);
+                    const upperBandH = upperH / upperCount;
+
+                    TRACES.forEach((trace, idx) => {
+                        const buffer = buffers[idx];
+                        if (!buffer || buffer.length < 2) return;
+
+                        const isBottom = !!trace.fixedBottomBand;
+                        const bandHeight = isBottom ? bottomH : upperBandH;
+                        const top = isBottom ? upperH : idx * upperBandH;
+                        const midYFrac = trace.midYFraction ?? 0.58;
+                        const midY = top + bandHeight * midYFrac;
+                        const amp = bandHeight * trace.amplitude;
+
+                        if (idx > 0) {
+                            ctx.strokeStyle = DIVIDER;
+                            ctx.lineWidth = 1;
+                            ctx.beginPath();
+                            ctx.moveTo(0, top);
+                            ctx.lineTo(width, top);
+                            ctx.stroke();
+                        }
+
+                        ctx.save();
+                        const clipInset = trace.clipInsetTop ?? 0;
+                        ctx.beginPath();
+                        ctx.rect(0, top + clipInset, width, bandHeight - clipInset);
+                        ctx.clip();
+
+                        ctx.strokeStyle = trace.color;
+                        ctx.lineWidth = trace.lineWidth;
+                        ctx.lineJoin = 'round';
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        for (let x = 0; x < buffer.length; x++) {
+                            const y = midY - buffer[x] * amp;
+                            if (x === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+                        ctx.restore();
+                    });
+                };
+
+                this.tick = (nowMs) => {
+                    if (!this.lastFrameMs) this.lastFrameMs = nowMs;
+                    const dt = Math.min(0.05, (nowMs - this.lastFrameMs) / 1000);
+                    this.lastFrameMs = nowMs;
+
+                    if (this.width >= 2) {
+                        const pxPerSec = this.width / VISIBLE_SECONDS;
+                        this.scrollRemainder += pxPerSec * dt;
+                        while (this.scrollRemainder >= 1) {
+                            this.scrollRemainder -= 1;
+                            this.pushSample();
+                        }
+                        this.draw();
+                    }
+
+                    requestAnimationFrame((t) => this.tick(t));
+                };
+
+                this.setHeartRate = (hr) => {
+                    const next = Math.max(0, Number(hr) || 0);
+                    if (next === this.hr) return;
+                    this.hr = next;
+                    if (next <= 0) {
+                        this.buffers.forEach((buf) => buf.fill(0));
+                        this.draw();
+                    }
+                };
+
+                this.setSpO2 = (spo2) => {
+                    this.spo2 = Math.max(0, Math.min(100, Number(spo2) || 0));
+                };
+
+                this.setBP = (systolic, diastolic) => {
+                    this.bpS = Math.max(0, Number(systolic) || 0);
+                    this.bpD = Math.max(0, Number(diastolic) || 0);
+                };
+
+                this.setCVPm = (value) => {
+                    this.cvpm = Math.max(0, Number(value) || 0);
+                };
+
+                this.setPAP = (systolic, diastolic) => {
+                    this.papS = Math.max(0, Number(systolic) || 0);
+                    this.papD = Math.max(0, Number(diastolic) || 0);
+                };
+
+                this.setPAWP = (value) => {
+                    this.pawp = Math.max(0, Number(value) || 0);
+                };
+
+                this.setCatheterProfile = (profile) => {
+                    const next = SG_PROFILES.has(profile) ? profile : 'RA';
+                    if (next === this.catheterProfile) return;
+                    this.catheterProfile = next;
+                    const sgTrace = TRACES.find((trace) => trace.id === 'sg');
+                    if (sgTrace) applySgProfileLayout(sgTrace, next);
+                    this.prefill();
+                };
+
+                this.setEcgProfile = (profile) => {
+                    const next = ECG_PROFILES.has(profile) ? profile : 'NORMAL';
+                    if (next === this.ecgProfile) return;
+                    this.ecgProfile = next;
+                    this.prefill();
+                };
+
+                this.resizeObserver = new ResizeObserver(() => this.resize());
+                this.resizeObserver.observe(canvas);
+                this.resize();
+                requestAnimationFrame((t) => this.tick(t));
+            }
+
+            return WaveformMonitor;
+        })();
+
+        // Parameter update functions
+        function updateHR(value) {
+            const element = document.getElementById('hr-value');
+            element.textContent = Math.round(value);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+            if (waveformMonitor) waveformMonitor.setHeartRate(parseFloat(value));
+        }
+
+        function updateSpO2(value) {
+            const element = document.getElementById('spo2-value');
+            element.textContent = Math.round(value);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+            if (waveformMonitor) waveformMonitor.setSpO2(parseFloat(value));
+        }
+
+        // function updateScvO2(value) {
+        //     const element = document.getElementById('scvo₂-value');
+        //     element.textContent = Math.round(value);
+        //     element.parentElement.classList.add('highlight');
+        //     setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        // }
+
+        function updateBP(systolic, diastolic, mean) {
+            const bpValueElement = document.getElementById('bp-value');
+            const bpMeanElement = document.getElementById('bp-mean');
+            
+            if (bpValueElement && bpMeanElement) {
+                bpValueElement.textContent = `${Math.round(systolic)}/${Math.round(diastolic)}`;
+                bpMeanElement.textContent = `(${Math.round(mean)})`;
+                
+                const parentElement = bpValueElement.parentElement.parentElement;
+                parentElement.classList.add('highlight');
+                setTimeout(() => parentElement.classList.remove('highlight'), 500);
+            }
+            if (waveformMonitor) waveformMonitor.setBP(parseFloat(systolic), parseFloat(diastolic));
+        }
+
+        function updatePAP(systole, diastole, mean) {
+            document.getElementById('pap-value').textContent = `${Math.round(systole)}/${Math.round(diastole)}`;
+            document.getElementById('pap-mean').textContent = `(${Math.round(mean)})`;
+            document.getElementById('pap-value').parentElement.parentElement.classList.add('highlight');
+            setTimeout(() => document.getElementById('pap-value').parentElement.parentElement.classList.remove('highlight'), 500);
+            if (waveformMonitor) waveformMonitor.setPAP(parseFloat(systole), parseFloat(diastole));
+        }
+        
+        // function updateEtCO2(value) {
+        //     const element = document.getElementById('EtCO2-value');
+        //     element.textContent = Math.round(value);
+        //     element.parentElement.classList.add('highlight');
+        //     setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        // }
+
+        // function updateRR(value) {
+        //     const element = document.getElementById('RR-value');
+        //     element.textContent = Math.round(value);
+        //     element.parentElement.classList.add('highlight');
+        //     setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        // }
+
+        function updateCVPm(value) {
+            const element = document.getElementById('CVPm-value');
+            element.textContent = Math.round(value);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+            if (waveformMonitor) waveformMonitor.setCVPm(parseFloat(value));
+        }
+
+        function updatePAWP(value) {
+            const element = document.getElementById('PAWP-value');
+            element.textContent = Math.round(value);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+            if (waveformMonitor) waveformMonitor.setPAWP(parseFloat(value));
+        }
+
+        function updateCatheterProfile(profile) {
+            if (waveformMonitor) waveformMonitor.setCatheterProfile(profile);
+        }
+
+        function updateEcgProfile(profile) {
+            if (waveformMonitor) waveformMonitor.setEcgProfile(profile);
+        }
+
+        const SWAN_GANZ_PARAMS = [
+            'CO', 'SV', 'SVR', 'PVR',
+            'CI', 'SI', 'SVRI', 'PVRI',
+            'LCW', 'LVSW', 'RCW', 'RVSW',
+            'LCWI', 'LVSWI', 'RCWI', 'RVSWI'
+        ];
+
+        function highlightSwanGanzCell(element) {
+            if (!element) return;
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        }
+
+        const SWAN_GANZ_TWO_DECIMAL_PARAMS = new Set([
+            'LCW', 'LCWI', 'LVSW', 'LVSWI', 'RCW', 'RCWI', 'RVSW', 'RVSWI'
+        ]);
+
+        function formatSwanGanzValue(param, value) {
+            const numericValue = parseFloat(value);
+            if (Number.isNaN(numericValue)) return value;
+            if (SWAN_GANZ_TWO_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(2);
+            if (param === 'CO' || param === 'CI') return numericValue.toFixed(1);
+            return Math.round(numericValue).toString();
+        }
+
+        function updateSwanGanzParameter(param, value) {
+            const element = document.getElementById(`swan-ganz-${param.toLowerCase()}`);
+            if (element) {
+                element.textContent = formatSwanGanzValue(param, value);
+                highlightSwanGanzCell(element);
+            }
+        }
+
+        function updateWeight(value) {
+            const element = document.getElementById('weight-value');
+            // Ensure value is treated as a number and rounded
+            const numericValue = typeof value === 'string' ? parseFloat(value) : value;
+            element.textContent = Math.round(numericValue);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        }
+
+        function updateHeight(value) {
+            const element = document.getElementById('height-value');
+            // Ensure value is treated as a number and rounded
+            const numericValue = typeof value === 'string' ? parseFloat(value) : value;
+            element.textContent = Math.round(numericValue);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        }
+
+        function updateBSA(value) {
+            const element = document.getElementById('bsa-value');
+            element.textContent = value.toFixed(2);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        }
+
+        function updatePBW(value) {
+            const element = document.getElementById('pbw-value');
+            element.textContent = Math.round(value);
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        }
+
+        // NEW: Gender update function
+        function updateGender(gender) {
+            const genderIcon = document.getElementById('gender-icon-img');
+            
+            if (gender === 'female') {
+                genderIcon.src = 'images/female.png';
+            } else {
+                genderIcon.src = 'images/male.png';
+            }
+            
+            // Add highlight animation to gender icon
+            const genderContainer = document.getElementById('gender-icon');
+            genderContainer.classList.add('highlight');
+            setTimeout(() => genderContainer.classList.remove('highlight'), 500);
+        }
+
+        // Initialize Socket.IO connection
+        const waveformCanvas = document.getElementById('waveform-canvas');
+        if (waveformCanvas) {
+            waveformMonitor = new WaveformMonitor(waveformCanvas);
+            const hrEl = document.getElementById('hr-value');
+            const spo2El = document.getElementById('spo2-value');
+            if (hrEl) {
+                const hr = parseFloat(hrEl.textContent);
+                if (!Number.isNaN(hr)) waveformMonitor.setHeartRate(hr);
+            }
+            if (spo2El) {
+                const spo2 = parseFloat(spo2El.textContent);
+                if (!Number.isNaN(spo2)) waveformMonitor.setSpO2(spo2);
+            }
+            const bpEl = document.getElementById('bp-value');
+            if (bpEl) {
+                const match = bpEl.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+                if (match) {
+                    waveformMonitor.setBP(parseFloat(match[1]), parseFloat(match[2]));
+                }
+            }
+            const cvpmEl = document.getElementById('CVPm-value');
+            if (cvpmEl) {
+                const cvpm = parseFloat(cvpmEl.textContent);
+                if (!Number.isNaN(cvpm)) waveformMonitor.setCVPm(cvpm);
+            }
+            const papEl = document.getElementById('pap-value');
+            if (papEl) {
+                const papMatch = papEl.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+                if (papMatch) {
+                    waveformMonitor.setPAP(parseFloat(papMatch[1]), parseFloat(papMatch[2]));
+                }
+            }
+            const pawpEl = document.getElementById('PAWP-value');
+            if (pawpEl) {
+                const pawp = parseFloat(pawpEl.textContent);
+                if (!Number.isNaN(pawp)) waveformMonitor.setPAWP(pawp);
+            }
+            waveformMonitor.setCatheterProfile('RA');
+            waveformMonitor.setEcgProfile('NORMAL');
+        }
+
+        // Connect to whatever host served this page (use 127.0.0.1, not localhost —
+        // on many Windows PCs localhost resolves to IPv6 ::1 while the server is IPv4-only).
+        const socket = io({
+            reconnectionAttempts: 10,
+            reconnectionDelay: 1000,
+            timeout: 5000,
+            transports: ['polling', 'websocket']
+        });
+
+        // DOM elements
+        const statusElement = document.getElementById('connection-status');
+        const datetimeElement = document.getElementById('datetime');
+        const notesElement = document.getElementById('clinical-notes');
+
+        // Update connection status display
+        function updateConnectionStatus(status) {
+            statusElement.className = `status-${status}`;
+            
+            switch(status) {
+                case 'connected':
+                    statusElement.textContent = '● CONNECTED';
+                    break;
+                case 'disconnected':
+                    statusElement.textContent = '○ DISCONNECTED';
+                    break;
+                case 'connecting':
+                    statusElement.textContent = '◔ CONNECTING';
+                    break;
+                case 'reconnecting':
+                    statusElement.textContent = '◔ RECONNECTING';
+                    break;
+            }
+        }
+
+        // Socket.IO event handlers
+        socket.on("connect", () => {
+            updateConnectionStatus('connected');
+            socket.emit("request_initial_values");
+        });
+
+        socket.on("disconnect", () => {
+            updateConnectionStatus('disconnected');
+        });
+
+        socket.on("connect_error", () => {
+            updateConnectionStatus('connecting');
+        });
+
+        socket.on("reconnecting", (attempt) => {
+            updateConnectionStatus('reconnecting');
+            statusElement.textContent = `◔ RECONNECTING (${attempt}/5)`;
+        });
+
+        // Handle parameter updates from master - UPDATED with gender handling
+        socket.on("parameter_update", (data) => {
+            // Convert all numeric values to ensure they're treated as numbers
+            if (data.HR !== undefined) updateHR(parseFloat(data.HR));
+            if (data.SpO2 !== undefined) updateSpO2(parseFloat(data.SpO2));
+            // if (data.ScvO2 !== undefined) updateScvO2(parseFloat(data.ScvO2));
+            
+            if (data.BP_S !== undefined && data.BP_D !== undefined && data.MAP !== undefined) {
+                updateBP(parseFloat(data.BP_S), parseFloat(data.BP_D), parseFloat(data.MAP));
+            }
+            
+            if (data.PAP_S !== undefined && data.PAP_D !== undefined && data.PAP_MEAN !== undefined) {
+                updatePAP(parseFloat(data.PAP_S), parseFloat(data.PAP_D), parseFloat(data.PAP_MEAN));
+            }
+            
+            // EtCO2 / RR disabled
+            // if (data.EtCO2 !== undefined) {
+            //     updateEtCO2(parseFloat(data.EtCO2));
+            // }
+            // if (data.RR !== undefined) updateRR(parseFloat(data.RR));
+            if (data.CVPm !== undefined) updateCVPm(parseFloat(data.CVPm));
+            if (data.PAWP !== undefined) updatePAWP(parseFloat(data.PAWP));
+            if (data.catheter_profile !== undefined) updateCatheterProfile(data.catheter_profile);
+            if (data.ecg_profile !== undefined) updateEcgProfile(data.ecg_profile);
+
+            SWAN_GANZ_PARAMS.forEach(param => {
+                if (data[param] !== undefined) updateSwanGanzParameter(param, parseFloat(data[param]));
+            });
+            
+            if (data.notes !== undefined) notesElement.value = data.notes;
+
+            if (data.Weight !== undefined) updateWeight(parseFloat(data.Weight));
+            if (data.Height !== undefined) updateHeight(parseFloat(data.Height));
+            if (data.BSA !== undefined) updateBSA(parseFloat(data.BSA));
+            if (data.PBW !== undefined) updatePBW(parseFloat(data.PBW));
+            
+            // Handle gender updates
+            if (data.Gender !== undefined) {
+                updateGender(data.Gender);
+            }
+        });
+
+        // Handle initial values when first connecting
+        socket.on("initial_values", (data) => {
+            if (data.HR !== undefined) updateHR(data.HR);
+            if (data.SpO2 !== undefined) updateSpO2(data.SpO2);
+            // if (data.ScvO2) updateScvO2(data.ScvO2);
+            if (data.BP_S !== undefined && data.BP_D !== undefined && data.BP_MEAN !== undefined) {
+                updateBP(data.BP_S, data.BP_D, data.BP_MEAN);
+            }
+            if (data.PAP_S && data.PAP_D && data.PAP_MEAN) updatePAP(data.PAP_S, data.PAP_D, data.PAP_MEAN);
+            // if (data.EtCO2) updateEtCO2(data.EtCO2);
+            // if (data.RR) updateRR(data.RR);
+            if (data.CVPm !== undefined) updateCVPm(data.CVPm);
+            if (data.PAWP !== undefined) updatePAWP(data.PAWP);
+            if (data.catheter_profile !== undefined) updateCatheterProfile(data.catheter_profile);
+            if (data.ecg_profile !== undefined) updateEcgProfile(data.ecg_profile);
+
+            SWAN_GANZ_PARAMS.forEach(param => {
+                if (data[param] !== undefined) updateSwanGanzParameter(param, data[param]);
+            });
+            
+            if (data.notes) notesElement.value = data.notes;
+
+            if (data.Weight) updateWeight(data.Weight);
+            if (data.Height) updateHeight(data.Height);
+            if (data.BSA) updateBSA(data.BSA);
+            if (data.PBW) updatePBW(data.PBW);
+            
+            // NEW: Handle initial gender value
+            if (data.Gender) {
+                updateGender(data.Gender);
+            }
+        });
+
+        // Handle image updates from master
+        socket.on("image_update", (data) => {
+            const imagingPanel = document.getElementById('imaging-panel');
+            
+            if (data.image_path) {
+                const img = new Image();
+                img.src = data.image_path;
+                img.alt = "Scenario Image";
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'fill';
+                img.style.objectPosition = 'center';
+                
+                imagingPanel.innerHTML = '';
+                
+                const loading = document.createElement('div');
+                loading.textContent = 'Loading image...';
+                loading.style.color = 'white';
+                imagingPanel.appendChild(loading);
+                
+                img.onload = function() {
+                    imagingPanel.innerHTML = '';
+                    imagingPanel.appendChild(img);
+                    
+                    if (img.naturalWidth > img.naturalHeight) {
+                        img.style.width = '100%';
+                        img.style.height = 'auto';
+                    } else {
+                        img.style.width = 'auto';
+                        img.style.height = '100%';
+                    }
+                };
+                
+                img.onerror = function() {
+                    imagingPanel.innerHTML = `
+                        <div class="placeholder">
+                            <div class="placeholder-icon">❌</div>
+                            <div class="placeholder-text">Failed to load image</div>
+                        </div>
+                    `;
+                };
+            } else {
+                imagingPanel.innerHTML = `
+                    <div class="placeholder">
+                        <div class="placeholder-icon">🩻</div>
+                        <div class="placeholder-text">No image selected</div>
+                    </div>
+                `;
+            }
+        });
+
+        // NEW: Toggle gender function for click interaction
+        function toggleGender() {
+            socket.emit('toggle_gender');
+        }
+
+        // Update datetime every second
+        function updateDateTime() {
+            const now = new Date();
+            const options = { 
+                year: 'numeric', 
+                month: 'short', 
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            };
+            datetimeElement.textContent = 
+                now.toLocaleDateString('en-US', options).replace(',', '').toUpperCase();
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+    </script>
+</body>
+</html>
