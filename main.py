@@ -1,306 +1,79 @@
 import os
 import json
 import sys
+import socket
 import threading
+import shutil
 import requests
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QVBoxLayout, QWidget, 
                             QLabel, QLineEdit, QPushButton, QComboBox, 
                             QScrollArea, QGroupBox, QHBoxLayout, QMessageBox,
                             QGridLayout, QTextEdit, QSlider, QFrame, QButtonGroup,
-                            QAction, QFileDialog, QSizePolicy)
-from PyQt5.QtGui import QDoubleValidator, QPixmap, QFont, QFontMetrics
+                            QFileDialog, QSizePolicy)
+from PyQt5.QtGui import QDoubleValidator, QPixmap, QFont
 from PyQt5.QtCore import Qt, QTimer
-from flask import Flask, send_from_directory, send_file
+from flask import Flask, send_from_directory, send_file, redirect
 from flask_socketio import SocketIO
 import webbrowser
 
+from hemodynamics import calculate_swan_ganz
 
-MINI_DEMO_BUTTON_STYLE = """
-    QPushButton {
-        min-height: 44px;
-        padding: 6px 10px;
+VIEWER_PANEL_PATHS = ("vitals", "swanganz", "imaging")
+
+
+def get_lan_ip():
+    """Best-effort LAN IPv4 for WiFi viewer URLs."""
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("8.8.8.8", 80))
+        ip = probe.getsockname()[0]
+        probe.close()
+        return ip
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:
+            return None
+
+
+class ClickableViewerTitleLabel(QLabel):
+    """Panel header that opens the matching viewer route in the default browser."""
+
+    _BASE_STYLE = """
+        font-size: 18px;
         color: white;
         font-weight: bold;
-        border: 2px solid white;
-        border-radius: 6px;
-        text-align: center;
-        background-color: #1a2430;
-    }
-    QPushButton:hover {
-        background-color: #333;
-    }
-    QPushButton:checked {
-        background-color: #2a6fbf;
-        border: 3px solid white;
-    }
-"""
-
-MINI_CATHETER_BUTTON_STYLE = """
-    QPushButton {
-        min-height: 72px;
-        max-height: 72px;
-        padding: 8px;
-        color: white;
+        padding: 4px;
+    """
+    _HOVER_STYLE = """
+        font-size: 18px;
+        color: #90caf9;
         font-weight: bold;
-        border: 2px solid white;
-        border-radius: 6px;
-        background-color: #1a2430;
-        font-size: 26px;
-    }
-    QPushButton:hover {
-        background-color: #333;
-    }
-    QPushButton:checked {
-        background-color: #3a8de0;
-        border: 3px solid white;
-    }
-"""
+        padding: 4px;
+        text-decoration: underline;
+    """
 
-MINI_SECTION_HEADER_STYLE = """
-    QLabel {
-        color: #c8d4e0;
-        font-weight: bold;
-        font-size: 16px;
-        padding: 8px 12px;
-        background-color: #0a1018;
-        border: none;
-        border-left: 4px solid #3a8de0;
-        border-bottom: 1px solid #2a3a4a;
-        border-radius: 0px;
-    }
-"""
-
-
-class MiniControllerWindow(QMainWindow):
-    """Compact demo controller: scenario shortcuts and catheter waveform buttons."""
-
-    def __init__(self, simulator):
-        super().__init__()
+    def __init__(self, simulator, viewer_path, text, parent=None):
+        super().__init__(text, parent)
         self.simulator = simulator
-        self.scenario_buttons = {}
-        self.catheter_buttons = {}
-        self.scenario_button_group = QButtonGroup(self)
-        self.scenario_button_group.setExclusive(True)
-        self.catheter_button_group = QButtonGroup(self)
-        self.catheter_button_group.setExclusive(True)
-        self._build_ui()
+        self.viewer_path = viewer_path
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAlignment(Qt.AlignCenter)
+        self.setStyleSheet(self._BASE_STYLE)
+        self.setToolTip(f"Open {text} viewer in browser")
 
-    def _build_ui(self):
-        self.setWindowTitle("Mini Controller")
-        self.setMinimumSize(520, 520)
+    def enterEvent(self, event):
+        self.setStyleSheet(self._HOVER_STYLE)
+        super().enterEvent(event)
 
-        central = QWidget()
-        self.setCentralWidget(central)
-        layout = QVBoxLayout(central)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+    def leaveEvent(self, event):
+        self.setStyleSheet(self._BASE_STYLE)
+        super().leaveEvent(event)
 
-        self.scenarios_title = QLabel("Scenarios")
-        self.scenarios_title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.scenarios_title.setStyleSheet(MINI_SECTION_HEADER_STYLE)
-        self.scenarios_title.setFixedHeight(36)
-
-        self.scenario_grid_host = QWidget()
-        self.scenario_grid_host.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.scenario_grid = QGridLayout(self.scenario_grid_host)
-        self.scenario_grid.setContentsMargins(0, 0, 0, 0)
-        self.scenario_grid.setSpacing(6)
-
-        self.catheter_title = QLabel("Catheter Waveform")
-        self.catheter_title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.catheter_title.setStyleSheet(MINI_SECTION_HEADER_STYLE)
-        self.catheter_title.setFixedHeight(36)
-
-        self.catheter_grid_host = QWidget()
-        self.catheter_grid_host.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.catheter_grid_host.setFixedHeight(72 * 2 + 6)
-        catheter_grid = QGridLayout(self.catheter_grid_host)
-        catheter_grid.setContentsMargins(0, 0, 0, 0)
-        catheter_grid.setSpacing(6)
-        active_profile = self.simulator.current_params.get("catheter_profile", "RA")
-        for index, profile in enumerate(("RA", "RV", "PA", "PAWP")):
-            btn = QPushButton(profile)
-            btn.setCheckable(True)
-            btn.setChecked(profile == active_profile)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            btn.setFixedHeight(72)
-            btn.setStyleSheet(MINI_CATHETER_BUTTON_STYLE)
-            btn.clicked.connect(lambda checked, p=profile: self.simulator.set_catheter_profile(p))
-            self.catheter_button_group.addButton(btn)
-            self.catheter_buttons[profile] = btn
-            catheter_grid.addWidget(btn, index // 2, index % 2)
-        catheter_grid.setColumnStretch(0, 1)
-        catheter_grid.setColumnStretch(1, 1)
-
-        # Scenarios grow with content; catheter stays a fixed footer.
-        layout.addWidget(self.scenarios_title, 0)
-        layout.addWidget(self.scenario_grid_host, 1)
-        layout.addWidget(self.catheter_title, 0)
-        layout.addWidget(self.catheter_grid_host, 0)
-
-        self.setStyleSheet("background-color: #101820;")
-
-        self.rebuild_scenario_buttons()
-        QTimer.singleShot(0, self._update_adaptive_fonts)
-
-    def _apply_default_geometry(self):
-        main_geom = self.simulator.geometry()
-        width = main_geom.width() if main_geom.width() >= 400 else 1200
-        height = main_geom.height() if main_geom.height() >= 400 else 900
-        self.setGeometry(main_geom.x() + 50, main_geom.y() + 50, width, height)
-
-    @staticmethod
-    def _largest_font_that_fits(text, available_w, available_h, min_size=10, max_size=26):
-        font = QFont()
-        font.setBold(True)
-        lo, hi = min_size, max_size
-        best = min_size
-        while lo <= hi:
-            mid = (lo + hi) // 2
-            font.setPointSize(mid)
-            metrics = QFontMetrics(font)
-            bounding = metrics.boundingRect(
-                0, 0, available_w, available_h,
-                Qt.AlignCenter | Qt.TextWordWrap,
-                text,
-            )
-            if bounding.width() <= available_w and bounding.height() <= available_h:
-                best = mid
-                lo = mid + 1
-            else:
-                hi = mid - 1
-        return best
-
-    @staticmethod
-    def _wrap_label_for_width(text, available_w, font_point_size):
-        """Insert newlines so long labels can use up to 2 lines."""
-        if " " not in text or available_w < 60:
-            return text
-        font = QFont()
-        font.setBold(True)
-        font.setPointSize(font_point_size)
-        metrics = QFontMetrics(font)
-        if metrics.boundingRect(text).width() <= available_w:
-            return text
-
-        words = text.split()
-        lines = []
-        current = words[0]
-        for word in words[1:]:
-            trial = f"{current} {word}"
-            if metrics.boundingRect(trial).width() <= available_w:
-                current = trial
-            else:
-                lines.append(current)
-                current = word
-        lines.append(current)
-        if len(lines) <= 2:
-            return "\n".join(lines)
-        mid = len(words) // 2
-        return " ".join(words[:mid]) + "\n" + " ".join(words[mid:])
-
-    def _update_adaptive_fonts(self):
-        buttons = list(self.scenario_buttons.values())
-        if not buttons:
-            return
-
-        sample = buttons[0]
-        available_w = max(40, sample.width() - 24)
-        available_h = max(24, sample.height() - 16)
-        # Cap by window height so smaller windows stay neat.
-        window_cap = max(11, min(22, self.height() // 32))
-        shared_size = window_cap
-        wrapped_by_name = {}
-
-        for name, btn in self.scenario_buttons.items():
-            full_name = btn.property("full_name") or name
-            wrapped = self._wrap_label_for_width(full_name, available_w, shared_size)
-            wrapped_by_name[name] = wrapped
-            fit = self._largest_font_that_fits(
-                wrapped, available_w, available_h, min_size=10, max_size=shared_size
-            )
-            shared_size = min(shared_size, fit)
-
-        font = QFont()
-        font.setBold(True)
-        font.setPointSize(shared_size)
-        for name, btn in self.scenario_buttons.items():
-            wrapped = wrapped_by_name[name]
-            if btn.text() != wrapped:
-                btn.setText(wrapped)
-            btn.setFont(font)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._update_adaptive_fonts()
-
-    def rebuild_scenario_buttons(self):
-        for btn in list(self.scenario_buttons.values()):
-            self.scenario_button_group.removeButton(btn)
-            btn.deleteLater()
-        self.scenario_buttons.clear()
-
-        while self.scenario_grid.count():
-            item = self.scenario_grid.takeAt(0)
-            widget = item.widget()
-            if widget:
-                widget.deleteLater()
-
-        scenarios = self.simulator.saved_scenarios
-        if not scenarios:
-            placeholder = QLabel("No scenarios saved")
-            placeholder.setAlignment(Qt.AlignCenter)
-            placeholder.setStyleSheet("color: #888; font-size: 13px; padding: 8px;")
-            self.scenario_grid.addWidget(placeholder, 0, 0)
-            return
-
-        columns = 2 if len(scenarios) >= 4 else 1
-        rows = (len(scenarios) + columns - 1) // columns
-        for index, scenario in enumerate(scenarios):
-            name = scenario["name"]
-            btn = QPushButton(name)
-            btn.setCheckable(True)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setToolTip(name)
-            btn.setProperty("full_name", name)
-            btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-            btn.setStyleSheet(MINI_DEMO_BUTTON_STYLE)
-            btn.clicked.connect(lambda checked, i=index: self.simulator.load_scenario_by_index(i))
-            self.scenario_button_group.addButton(btn)
-            self.scenario_buttons[name] = btn
-            row = index // columns
-            col = index % columns
-            self.scenario_grid.addWidget(btn, row, col)
-
-        for row in range(rows):
-            self.scenario_grid.setRowStretch(row, 1)
-        for col in range(columns):
-            self.scenario_grid.setColumnStretch(col, 1)
-
-        self.highlight_scenario(self.simulator.active_scenario_name)
-        QTimer.singleShot(0, self._update_adaptive_fonts)
-
-    def highlight_scenario(self, scenario_name):
-        for name, btn in self.scenario_buttons.items():
-            btn.blockSignals(True)
-            btn.setChecked(name == scenario_name)
-            btn.blockSignals(False)
-
-    def sync_catheter_buttons(self):
-        profile = self.simulator.current_params.get("catheter_profile", "RA")
-        for name, btn in self.catheter_buttons.items():
-            btn.blockSignals(True)
-            btn.setChecked(name == profile)
-            btn.blockSignals(False)
-
-    def sync_from_simulator(self):
-        self.highlight_scenario(self.simulator.active_scenario_name)
-        self.sync_catheter_buttons()
-
-    def closeEvent(self, event):
-        self.simulator.mini_controller = None
-        event.accept()
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.simulator.open_viewer_panel(self.viewer_path)
+        super().mousePressEvent(event)
 
 
 class NumericParamLineEdit(QLineEdit):
@@ -319,10 +92,14 @@ class NumericParamLineEdit(QLineEdit):
             event.accept()
             return
         super().keyPressEvent(event)
-import shutil
-import tempfile
 
 SERVER_PORT = 8080
+_viewer_state_provider = None
+
+
+def set_viewer_state_provider(provider):
+    global _viewer_state_provider
+    _viewer_state_provider = provider
 
 # Ensure engineio threading driver is bundled by PyInstaller
 from engineio.async_drivers import threading as _engineio_threading  # noqa: F401
@@ -360,19 +137,36 @@ def get_data_directory():
         # Running as script
         base_path = os.path.dirname(os.path.abspath(__file__))
     
-    DATA_DIR = os.path.join(base_path, "MedicalMonitorSimulator_Data")
+    DATA_DIR = os.path.join(base_path, "yoursavedscenarios")
     return DATA_DIR
 
 def get_scenario_images_directory():
-    """Get the directory for scenario images"""
-    data_dir = get_data_directory()
-    images_dir = os.path.join(data_dir, "wwwroot", "scenario_images")
+    """Saved scenario images live next to scenarios.json under yoursavedscenarios/"""
+    images_dir = get_data_directory()
     os.makedirs(images_dir, exist_ok=True)
     return images_dir
 
-@app.route('/')
-def serve_slave():
+def _serve_viewer_page():
     return send_from_directory(resource_path('wwwroot'), 'index.html')
+
+
+@app.route('/')
+def serve_root():
+    return redirect('/menu')
+
+
+@app.route('/menu')
+def serve_viewer_menu():
+    return send_from_directory(resource_path('wwwroot'), 'menu.html')
+
+
+@app.route('/full')
+@app.route('/vitals')
+@app.route('/swanganz')
+@app.route('/imaging')
+def serve_viewer_panel():
+    return _serve_viewer_page()
+
 
 @app.route('/scenario_images/<filename>')
 def serve_scenario_image(filename):
@@ -401,45 +195,14 @@ def serve_images(filename):
 
 @socketio.on('request_initial_values')
 def handle_initial_values_request():
-    socketio.emit('initial_values', {
-        "HR": 80,
-        "SpO2": 98,
-        "BP_S": 120,
-        "BP_D": 80,
-        "MAP": 93,
-        "PAP_S": 25,
-        "PAP_D": 9,
-        "PAP_MEAN": 14,
-        # "EtCO2": 40,
-        # "RR": 16,
-        # "ScvO2": 70,
-        "CVPm": 5,
-        "PAWP": 9,
-        "CO": 6.0,
-        "SV": 80,
-        "SVR": 1000,
-        "PVR": 70,
-        "LCW": 3.8,
-        "LVSW": 81,
-        "RCW": 0.7,
-        "RVSW": 12,
-        "SI": 40,
-        "SVRI": 2180,
-        "PVRI": 270,
-        "LCWI": 2.15,
-        "LVSWI": 56,
-        "RCWI": 0.39,
-        "RVSWI": 7.5,
-        "CI": 3.2,
-        "BSA": 1.8,
-        "Weight": 68,
-        "Height": 170,
-        "Gender": "male",
-        "PBW": 66,
-        "notes": "",
-        "catheter_profile": "RA",
-        "ecg_profile": "NORMAL",
-    })
+    payload = None
+    if _viewer_state_provider is not None:
+        try:
+            payload = _viewer_state_provider()
+        except Exception as e:
+            print(f"Error reading live viewer state: {e}")
+    if payload:
+        socketio.emit('initial_values', payload)
 
 @app.route('/<path:path>')
 def static_files(path):
@@ -452,7 +215,7 @@ def handle_toggle_gender():
 def run_flask_server():
     try:
         socketio.run(app,
-                    host='127.0.0.1',
+                    host='0.0.0.0',
                     port=SERVER_PORT,
                     debug=False,
                     use_reloader=False,
@@ -592,15 +355,41 @@ class Simulator(QMainWindow):
     # Hard lower limits for simulator controls (below clinical normal, e.g. asystole).
     PARAM_ALLOWED_MIN_OVERRIDES = {
         "HR": 0,
-        "SpO2": 30,
-        # "ScvO2": 30,
+        "SpO2": 0,
+        "BP_S": 40,
+        "BP_D": 20,
+        "PAP_S": 2,
+        "PAP_D": 0,
+        "CO": 0,
+        "CI": 0,
+        "LCW": 0,
+        "LCWI": 0,
+        "LVSW": 0,
+        "LVSWI": 0,
+        "RCW": 0,
+        "RCWI": 0,
+        "RVSW": 0,
+        "RVSWI": 0,
     }
     PARAM_ALLOWED_MAX_OVERRIDES = {
         "HR": 180,
         "BP_S": 200,
         "BP_D": 120,
         "SpO2": 100,
-        # "ScvO2": 100,
+        "SV": 200,
+        "SI": 100,
+        "SVR": 4000,
+        "SVRI": 15000,
+        "PVR": 2000,
+        "PVRI": 8000,
+        "LCW": 10,
+        "LCWI": 10,
+        "LVSW": 200,
+        "LVSWI": 200,
+        "RCW": 5,
+        "RCWI": 5,
+        "RVSW": 30,
+        "RVSWI": 30,
     }
     SCENARIO_RANGE_INTEGER_PARAMS = {
         "HR", "SpO2", # "ScvO2",
@@ -665,8 +454,13 @@ class Simulator(QMainWindow):
                     allowed_hi = cls.PARAM_ALLOWED_MAX_OVERRIDES[param]
                 allowed[param] = (int(round(allowed_lo)), int(round(allowed_hi)))
                 continue
+
+            if param in cls.PARAM_ALLOWED_MIN_OVERRIDES:
+                allowed_lo = cls.PARAM_ALLOWED_MIN_OVERRIDES[param]
             else:
                 allowed_lo = max(0, allowed_lo)
+            if param in cls.PARAM_ALLOWED_MAX_OVERRIDES:
+                allowed_hi = cls.PARAM_ALLOWED_MAX_OVERRIDES[param]
             allowed[param] = (allowed_lo, allowed_hi)
 
         if "BP_S" in allowed and "BP_D" in allowed:
@@ -782,11 +576,14 @@ class Simulator(QMainWindow):
         self.loaded_scenario_images = []
         self.current_image_index = -1
         self.swan_ganz_scroll = None
-        self.mini_controller = None
         self.active_scenario_name = None
+        self._viewer_push_timer = QTimer(self)
+        self._viewer_push_timer.setSingleShot(True)
+        self._viewer_push_timer.timeout.connect(self.send_updates)
         
         self.init_ui()
         self.load_scenarios()
+        set_viewer_state_provider(self.viewer_snapshot)
         self.start_server()
         self.sync_derived_params()
         self.sync_ui_with_current_params()  # Sync all UI elements on startup
@@ -803,9 +600,50 @@ class Simulator(QMainWindow):
 
     def get_wwwroot_path(self):
         return resource_path('wwwroot')
-    
+
+    def _same_scenario_dir(self, path, directory):
+        return os.path.normcase(os.path.abspath(os.path.dirname(path))) == os.path.normcase(
+            os.path.abspath(directory)
+        )
+
+    def _unique_scenario_image_dest(self, scenario_images_dir, safe_name, index, ext):
+        image_filename = f"{safe_name}_{index}{ext}"
+        dest_path = os.path.join(scenario_images_dir, image_filename)
+        counter = 1
+        while os.path.exists(dest_path):
+            image_filename = f"{safe_name}_{index}_{counter}{ext}"
+            dest_path = os.path.join(scenario_images_dir, image_filename)
+            counter += 1
+        return image_filename, dest_path
+
+    def _commit_scenario_image(self, image_path, scenario_images_dir, safe_name, index):
+        """Place image once under yoursavedscenarios; rename temp preview copies instead of re-copying."""
+        if self._same_scenario_dir(image_path, scenario_images_dir):
+            existing_filename = os.path.basename(image_path)
+            if existing_filename.startswith("temp_"):
+                ext = os.path.splitext(image_path)[1].lower()
+                image_filename, dest_path = self._unique_scenario_image_dest(
+                    scenario_images_dir, safe_name, index, ext
+                )
+                os.rename(image_path, dest_path)
+                return image_filename, dest_path
+            return existing_filename, image_path
+
+        ext = os.path.splitext(image_path)[1].lower()
+        image_filename, dest_path = self._unique_scenario_image_dest(
+            scenario_images_dir, safe_name, index, ext
+        )
+        shutil.copy2(image_path, dest_path)
+        return image_filename, dest_path
+
+    def _replace_image_path_refs(self, old_path, new_path):
+        for lst in (self.current_scenario_images, self.loaded_scenario_images):
+            for i, path in enumerate(lst):
+                if path == old_path:
+                    lst[i] = new_path
+
     def init_ui(self):
-        self.setWindowTitle("Controller")
+        self.setWindowTitle("V-Simulator Remote")
         self.setGeometry(100, 100, 1200, 900)
         
         central_widget = QWidget()
@@ -837,40 +675,12 @@ class Simulator(QMainWindow):
         main_grid.setRowStretch(0, 7)
         main_grid.setRowStretch(1, 3)
 
-        self._create_menu_bar()
-
-    def _create_menu_bar(self):
-        view_menu = self.menuBar().addMenu("&View")
-        mini_action = QAction("Mini Controller...", self)
-        mini_action.triggered.connect(self.show_mini_controller)
-        view_menu.addAction(mini_action)
-
-    def show_mini_controller(self):
-        if self.mini_controller is None:
-            self.mini_controller = MiniControllerWindow(self)
-            self.mini_controller._apply_default_geometry()
-        else:
-            self.mini_controller.rebuild_scenario_buttons()
-            self.mini_controller.sync_from_simulator()
-        self.mini_controller.show()
-        self.mini_controller.raise_()
-        self.mini_controller.activateWindow()
-
-    def refresh_mini_controller(self):
-        if self.mini_controller is not None:
-            self.mini_controller.rebuild_scenario_buttons()
-            self.mini_controller.sync_from_simulator()
-
     def _sync_catheter_button_checks(self):
         profile = self.current_params.get("catheter_profile", "RA")
-        button_sets = [getattr(self, "catheter_buttons", {})]
-        if self.mini_controller is not None:
-            button_sets.append(self.mini_controller.catheter_buttons)
-        for buttons in button_sets:
-            for name, btn in buttons.items():
-                btn.blockSignals(True)
-                btn.setChecked(name == profile)
-                btn.blockSignals(False)
+        for name, btn in getattr(self, "catheter_buttons", {}).items():
+            btn.blockSignals(True)
+            btn.setChecked(name == profile)
+            btn.blockSignals(False)
 
     def _sync_ecg_button_checks(self):
         profile = self.current_params.get("ecg_profile", "NORMAL")
@@ -890,8 +700,6 @@ class Simulator(QMainWindow):
                 self.scenario_combo.blockSignals(True)
                 self.scenario_combo.setCurrentIndex(idx)
                 self.scenario_combo.blockSignals(False)
-        if self.mini_controller is not None:
-            self.mini_controller.highlight_scenario(self.active_scenario_name)
 
     def create_scenarios_panel(self):
         panel = QFrame()
@@ -1134,6 +942,19 @@ class Simulator(QMainWindow):
         layout.addWidget(self.open_viewer_button)
         layout.addWidget(self.status_button)
         layout.addWidget(self.status_label)
+
+        self.viewer_urls_label = QLabel("WiFi viewer URLs will appear when the server starts.")
+        self.viewer_urls_label.setWordWrap(True)
+        self.viewer_urls_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.viewer_urls_label.setStyleSheet("""
+            font-size: 11px;
+            color: #b0c4de;
+            font-weight: normal;
+            border: none;
+            padding-top: 4px;
+        """)
+        layout.addWidget(self.viewer_urls_label)
+
         layout.addStretch()
         
         return panel
@@ -1324,7 +1145,6 @@ class Simulator(QMainWindow):
 
             if self.active_scenario_name == scenario_name:
                 self.active_scenario_name = None
-            self.refresh_mini_controller()
             
             self.on_scenario_selection_changed(self.scenario_combo.currentIndex())
             
@@ -1356,14 +1176,7 @@ class Simulator(QMainWindow):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
         
-        title = QLabel("Vital Signs")
-        title.setStyleSheet("""
-            font-size: 18px;
-            color: white;
-            font-weight: bold;
-            padding: 4px;
-        """)
-        title.setAlignment(Qt.AlignCenter)
+        title = ClickableViewerTitleLabel(self, "vitals", "Vital Signs")
         
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -1681,14 +1494,37 @@ class Simulator(QMainWindow):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
         
-        title = QLabel("Swan-Ganz")
-        title.setStyleSheet("""
-            font-size: 18px;
-            color: white;
-            font-weight: bold;
-            padding: 4px;
+        title = ClickableViewerTitleLabel(self, "swanganz", "Swan-Ganz")
+        title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        header_font = QFont(title.font())
+        header_font.setPixelSize(18)
+        header_font.setBold(True)
+
+        calculate_button = QPushButton("Calculate")
+        calculate_button.setCursor(Qt.PointingHandCursor)
+        calculate_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        calculate_button.setFont(header_font)
+        calculate_button.setStyleSheet("""
+            QPushButton {
+                padding: 4px 12px;
+                color: white;
+                background-color: #FF9800;
+                border: 1px solid white;
+                border-radius: 4px;
+            }
+            QPushButton:hover {
+                background-color: #e68900;
+            }
         """)
-        title.setAlignment(Qt.AlignCenter)
+        calculate_button.setFixedHeight(title.sizeHint().height())
+        calculate_button.clicked.connect(self.calculate_swan_ganz_values)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(0)
+        header.addWidget(title, 1)
+        header.addWidget(calculate_button, 0)
         
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -1870,7 +1706,7 @@ class Simulator(QMainWindow):
             grid.addWidget(slider, i, 1)
             grid.addWidget(input_field, i, 2)
         
-        layout.addWidget(title)
+        layout.addLayout(header)
         layout.addWidget(scroll)
         self.swan_ganz_scroll = scroll
         
@@ -2080,6 +1916,7 @@ class Simulator(QMainWindow):
                 border: 1px solid white;
             }
         """)
+        self.notes_field.textChanged.connect(self._on_notes_changed)
         content_layout.addWidget(self.notes_field)
         
         layout.addWidget(scroll)
@@ -2099,14 +1936,7 @@ class Simulator(QMainWindow):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
         
-        title = QLabel("Imaging")
-        title.setStyleSheet("""
-            font-size: 18px;
-            color: white;
-            font-weight: bold;
-            padding: 4px;
-        """)
-        title.setAlignment(Qt.AlignCenter)
+        title = ClickableViewerTitleLabel(self, "imaging", "Imaging")
         layout.addWidget(title)
         
         self.image_preview = QLabel()
@@ -2325,6 +2155,8 @@ class Simulator(QMainWindow):
                     if input_field:
                         input_field.setText(str(self.current_params[calc_param]))
 
+            self.schedule_viewer_update()
+
         except Exception as e:
             print(f"Error updating from slider: {str(e)}")
 
@@ -2461,6 +2293,8 @@ class Simulator(QMainWindow):
             except (ValueError, TypeError):
                 pass
 
+        self.schedule_viewer_update()
+
     def track_parameter_change(self, param, value):
         try:
             if param != "Gender":
@@ -2485,6 +2319,8 @@ class Simulator(QMainWindow):
             except (ValueError, TypeError):
                 pass
 
+            self.schedule_viewer_update()
+
         except Exception as e:
             print(f"Error tracking parameter change: {str(e)}")
             import traceback
@@ -2495,20 +2331,14 @@ class Simulator(QMainWindow):
             return
         self.current_params["catheter_profile"] = profile
         self._sync_catheter_button_checks()
-        try:
-            socketio.emit("parameter_update", {"catheter_profile": profile})
-        except Exception as e:
-            print(f"Error emitting catheter profile: {e}")
+        self.schedule_viewer_update(immediate=True)
 
     def set_ecg_profile(self, profile):
         if profile not in getattr(self, "ecg_buttons", {}):
             return
         self.current_params["ecg_profile"] = profile
         self._sync_ecg_button_checks()
-        try:
-            socketio.emit("parameter_update", {"ecg_profile": profile})
-        except Exception as e:
-            print(f"Error emitting ECG profile: {e}")
+        self.schedule_viewer_update(immediate=True)
 
     def sync_ui_with_current_params(self):
         """Sync all UI elements with current_params, including 0.0 values"""
@@ -2548,7 +2378,9 @@ class Simulator(QMainWindow):
         
         # Update notes
         if self.notes_field:
+            self.notes_field.blockSignals(True)
             self.notes_field.setPlainText(self.current_params.get("notes", ""))
+            self.notes_field.blockSignals(False)
 
         self._sync_catheter_button_checks()
         self._sync_ecg_button_checks()
@@ -2583,49 +2415,76 @@ class Simulator(QMainWindow):
                 input_field.setText(str(self.current_params[calc_param]))
         
         self.send_updates()
-        
+
+    def _on_notes_changed(self):
+        if self.notes_field:
+            self.current_params["notes"] = self.notes_field.toPlainText()
+        self.schedule_viewer_update()
+
+    def calculate_swan_ganz_values(self):
+        """Overwrite Swan-Ganz derived fields from current vitals + CO + BSA."""
+        results = calculate_swan_ganz(self.current_params)
+        scroll_pos = self._get_swan_ganz_scroll_pos()
+        for param, value in results.items():
+            self.current_params[param] = value
+            self.set_param_input_text(param, value)
+            self._sync_slider_to_param(param, value)
+        self._set_swan_ganz_scroll_pos(scroll_pos)
+        self.schedule_viewer_update(immediate=True)
+
+    def schedule_viewer_update(self, immediate=False):
+        timer = getattr(self, "_viewer_push_timer", None)
+        if immediate:
+            if timer:
+                timer.stop()
+            self.send_updates()
+            return
+        if timer:
+            timer.start(50)
+        else:
+            self.send_updates()
+
+    def viewer_snapshot(self):
+        self.sync_derived_params()
+        update_data = {}
+        param_list = [
+            "HR", "SpO2",
+            "BP_S", "BP_D", "MAP", "PAP_S", "PAP_D",
+            "PAP_MEAN",
+            "CVPm", "PAWP",
+            *[param for param, _ in self.SWAN_GANZ_PARAM_UNITS],
+            "Weight", "Height", "Gender", "BSA", "PBW",
+        ]
+        for param in param_list:
+            if param not in self.current_params:
+                continue
+            value = self.current_params[param]
+            try:
+                if param in ["Gender", "notes"]:
+                    update_data[param] = str(value) if value not in ["", None] else ""
+                elif param in self.SWAN_GANZ_SLIDER_SCALE or param in ["BSA", "PBW"]:
+                    update_data[param] = float(value) if value not in ["", None] else 0.0
+                else:
+                    update_data[param] = int(float(value)) if value not in ["", None] else 0
+            except (ValueError, TypeError):
+                if param == "Gender":
+                    update_data[param] = "male"
+                elif param in self.SWAN_GANZ_SLIDER_SCALE or param in ["BSA", "PBW"]:
+                    update_data[param] = 0.0
+                else:
+                    update_data[param] = 0
+
+        if self.notes_field:
+            update_data["notes"] = self.notes_field.toPlainText()
+        else:
+            update_data["notes"] = self.current_params.get("notes", "")
+        update_data["catheter_profile"] = self.current_params.get("catheter_profile", "RA")
+        update_data["ecg_profile"] = self.current_params.get("ecg_profile", "NORMAL")
+        return update_data
+
     def send_updates(self):
         try:
-            self.sync_derived_params()
-
-            update_data = {}
-            
-            # List of parameters to send
-            param_list = [
-                "HR", "SpO2", # "ScvO2",
-                "BP_S", "BP_D", "MAP", "PAP_S", "PAP_D",
-                "PAP_MEAN", # "EtCO2", "RR",
-                "CVPm", "PAWP",
-                *[param for param, _ in self.SWAN_GANZ_PARAM_UNITS],
-                "Weight", "Height", "Gender", "BSA", "PBW"
-            ]
-            
-            for param in param_list:
-                if param in self.current_params:
-                    value = self.current_params[param]
-                    try:
-                        if param in ["Gender", "notes"]:
-                            update_data[param] = str(value) if value not in ["", None] else ""
-                        elif param in self.SWAN_GANZ_SLIDER_SCALE or param in ["BSA", "PBW"]:
-                            update_data[param] = float(value) if value not in ["", None] else 0.0
-                        else:
-                            update_data[param] = int(float(value)) if value not in ["", None] else 0
-                    except (ValueError, TypeError):
-                        if param == "Gender":
-                            update_data[param] = "male"
-                        elif param in self.SWAN_GANZ_SLIDER_SCALE or param in ["BSA", "PBW"]:
-                            update_data[param] = 0.0
-                        else:
-                            update_data[param] = 0
-            
-            # Always include notes, catheter waveform, and ECG pattern
-            update_data["notes"] = self.notes_field.toPlainText()
-            update_data["catheter_profile"] = self.current_params.get("catheter_profile", "RA")
-            update_data["ecg_profile"] = self.current_params.get("ecg_profile", "NORMAL")
-            
-            # Send the update
-            socketio.emit('parameter_update', update_data)
-            
+            socketio.emit('parameter_update', self.viewer_snapshot())
         except Exception as e:
             print(f"Error sending updates: {str(e)}")
             import traceback
@@ -2647,14 +2506,53 @@ class Simulator(QMainWindow):
             import traceback
             traceback.print_exc()
     
+    def viewer_base_url(self, local=True):
+        if local:
+            host = "127.0.0.1"
+        else:
+            host = get_lan_ip() or "127.0.0.1"
+        return f"http://{host}:{SERVER_PORT}"
+
+    def refresh_viewer_url_display(self):
+        lan_ip = get_lan_ip()
+        if lan_ip:
+            base = self.viewer_base_url(local=False)
+            lines = [
+                f"Menu (share this): {base}/",
+                f"Full view: {base}/full",
+            ]
+            for panel in VIEWER_PANEL_PATHS:
+                lines.append(f"{panel}: {base}/{panel}")
+            self.viewer_urls_label.setText("\n".join(lines))
+            self.viewer_urls_label.setToolTip(
+                "Share the Menu URL with devices on the same WiFi — "
+                "they pick Full View, Vitals, Swan-Ganz, or Imaging."
+            )
+        else:
+            self.viewer_urls_label.setText("WiFi: LAN IP unavailable (check network connection)")
+            self.viewer_urls_label.setToolTip("")
+
+    def open_viewer_panel(self, panel_path=""):
+        panel_path = (panel_path or "").strip("/")
+        url = self.viewer_base_url(local=True)
+        if panel_path:
+            url = f"{url}/{panel_path}"
+        try:
+            webbrowser.open(url)
+        except Exception as e:
+            print(f"Error opening browser: {e}")
+
     def verify_server_startup(self):
         self._server_verify_attempts = getattr(self, "_server_verify_attempts", 0) + 1
         url = f"http://127.0.0.1:{SERVER_PORT}"
         try:
             response = requests.get(url, timeout=2)
             if response.status_code == 200:
-                self.status_label.setText(f"Status: Running (http://127.0.0.1:{SERVER_PORT})")
-                self.status_label.setToolTip(f"Viewer: http://127.0.0.1:{SERVER_PORT}")
+                self.status_label.setText(f"Status: Running (port {SERVER_PORT})")
+                self.status_label.setToolTip(
+                    f"Local menu: http://127.0.0.1:{SERVER_PORT}/"
+                )
+                self.refresh_viewer_url_display()
                 self.open_viewer_button.setEnabled(True)
                 return
         except requests.exceptions.RequestException:
@@ -2681,11 +2579,7 @@ class Simulator(QMainWindow):
         )
     
     def open_browser(self):
-        try:
-            # Prefer 127.0.0.1 over "localhost" (IPv6 ::1 mismatch on many Windows PCs)
-            webbrowser.open(f"http://127.0.0.1:{SERVER_PORT}")
-        except Exception as e:
-            print(f"Error opening browser: {e}")
+        self.open_viewer_panel("full")
     
     def check_server_status(self):
         self._server_verify_attempts = 0
@@ -2709,27 +2603,15 @@ class Simulator(QMainWindow):
         if self.current_scenario_images:
             try:
                 safe_name = "".join(c for c in name if c.isalnum() or c in (' ', '_')).rstrip()
+                committed_paths = []
                 for i, image_path in enumerate(self.current_scenario_images):
-                    # Check if image is already in the scenario_images directory
-                    if os.path.dirname(image_path) == scenario_images_dir:
-                        # Image is already in the target directory, just use the existing filename
-                        existing_filename = os.path.basename(image_path)
-                        saved_image_filenames.append(existing_filename)
-                    else:
-                        # Image is from elsewhere, copy it
-                        ext = os.path.splitext(image_path)[1].lower()
-                        image_filename = f"{safe_name}_{i}{ext}"
-                        dest_path = os.path.join(scenario_images_dir, image_filename)
-                        
-                        # Ensure we don't overwrite an existing file with the same name
-                        counter = 1
-                        while os.path.exists(dest_path):
-                            image_filename = f"{safe_name}_{i}_{counter}{ext}"
-                            dest_path = os.path.join(scenario_images_dir, image_filename)
-                            counter += 1
-                        
-                        shutil.copy2(image_path, dest_path)
-                        saved_image_filenames.append(image_filename)
+                    image_filename, dest_path = self._commit_scenario_image(
+                        image_path, scenario_images_dir, safe_name, i
+                    )
+                    saved_image_filenames.append(image_filename)
+                    committed_paths.append(dest_path)
+                self.current_scenario_images = committed_paths
+                self.loaded_scenario_images = committed_paths.copy()
             except Exception as e:
                 print(f"Error saving images: {str(e)}")
                 QMessageBox.warning(self, "Error", f"Failed to save images: {str(e)}")
@@ -2748,12 +2630,15 @@ class Simulator(QMainWindow):
                         if s["name"] == name), None)
         if existing_index is not None:
             old_images = self.saved_scenarios[existing_index].get("images", [])
+            keep = set(saved_image_filenames)
             for old_image in old_images:
+                if old_image in keep:
+                    continue
                 old_path = os.path.join(scenario_images_dir, old_image)
                 if os.path.exists(old_path):
                     try:
                         os.remove(old_path)
-                    except:
+                    except OSError:
                         pass
             self.saved_scenarios[existing_index] = scenario
         else:
@@ -2762,7 +2647,6 @@ class Simulator(QMainWindow):
         
         self.save_scenarios_to_file()
         self.scenario_name.clear()
-        self.refresh_mini_controller()
         
         QMessageBox.information(
             self,
@@ -2797,7 +2681,9 @@ class Simulator(QMainWindow):
             self.sync_derived_params()
             
             # Update notes
+            self.notes_field.blockSignals(True)
             self.notes_field.setPlainText(scenario.get("notes", ""))
+            self.notes_field.blockSignals(False)
             
             # Force UI update for all elements
             self.update_all_ui_elements()
@@ -2924,7 +2810,6 @@ class Simulator(QMainWindow):
                     self.scenario_combo.addItems([s["name"] for s in self.saved_scenarios])
             else:
                 self.saved_scenarios = []
-            self.refresh_mini_controller()
         except Exception as e:
             print(f"Error loading scenarios: {str(e)}")
     
@@ -2949,6 +2834,17 @@ class Simulator(QMainWindow):
             self.clear_all_button.setEnabled(True)
 
     def clear_scenario_images(self):
+        scenario_images_dir = self.get_scenario_images_directory()
+        for path in list(self.current_scenario_images):
+            if (
+                self._same_scenario_dir(path, scenario_images_dir)
+                and os.path.basename(path).startswith("temp_")
+                and os.path.isfile(path)
+            ):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
         self.current_scenario_images = []
         self.loaded_scenario_images = []
         self.current_image_index = -1
@@ -2975,16 +2871,17 @@ class Simulator(QMainWindow):
                 scenario_images_dir = self.get_scenario_images_directory()
                 
                 # Check if image is already in the scenario_images directory
-                if os.path.dirname(image_path) == scenario_images_dir:
+                if self._same_scenario_dir(image_path, scenario_images_dir):
                     # Image is already in the data directory, use it directly
                     image_filename = os.path.basename(image_path)
                 else:
-                    # Copy the image to the data directory
+                    # Copy once for preview; remember this path so Save renames instead of copying again
                     original_filename = os.path.basename(image_path)
                     safe_filename = f"temp_{self.current_image_index}_{original_filename}"
                     dest_path = os.path.join(scenario_images_dir, safe_filename)
                     
                     shutil.copy2(image_path, dest_path)
+                    self._replace_image_path_refs(image_path, dest_path)
                     image_filename = safe_filename
                 
                 # Send the image path to the web viewer

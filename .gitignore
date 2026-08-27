@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+MedicalMonitorSimulator_Data/
+yoursavedscenarios/
+build/
+dist/
+*.ico

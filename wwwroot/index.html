@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Medical Device - Slave View</title>
+    <title>V-Simulator</title>
     <script src="/vendor/socket.io.min.js"></script>
     <style>
         :root {
@@ -546,6 +546,36 @@
         .sg-rvswi .label, .sg-rvswi .unit, .sg-rvswi .value { color: #64B5F6; }
         .sg-index .label, .sg-index .unit, .sg-index .value { color: #ff9800; }
 
+        /* Single-panel viewer modes (/vitals, /swanganz, /imaging) */
+        body.view-vitals .top-row-container,
+        body.view-vitals .panel-2,
+        body.view-vitals .panel-3,
+        body.view-swanganz .top-row-container,
+        body.view-swanganz .panel-1,
+        body.view-swanganz .panel-3,
+        body.view-imaging .top-row-container,
+        body.view-imaging .panel-1,
+        body.view-imaging .panel-2 {
+            display: none !important;
+        }
+
+        body.view-vitals .main-content,
+        body.view-swanganz .main-content,
+        body.view-imaging .main-content {
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr;
+            width: 100%;
+            height: calc(100vh - 18px);
+        }
+
+        body.view-vitals .panel-1,
+        body.view-swanganz .panel-2,
+        body.view-imaging .panel-3 {
+            grid-column: 1;
+            grid-row: 1;
+            display: flex !important;
+        }
+
         /* Status bar - keep this as is */
         .status-bar {
             position: absolute;
@@ -560,6 +590,18 @@
             padding: 0 15px;
             font-size: 12px;
             justify-content: space-between;
+            gap: 12px;
+        }
+
+        .status-bar a.menu-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .status-bar a.menu-link:hover {
+            color: var(--accent-blue);
+            text-decoration: underline;
         }
 
         #connection-status {
@@ -782,10 +824,32 @@
     <!-- Status bar - keep this as is -->
     <div class="status-bar">
         <div id="connection-status" class="status-connected">● CONNECTED</div>
+        <a class="menu-link" href="/menu">Choose view</a>
         <div id="datetime">15-NOV-2023 14:30:45</div>
     </div>
 
     <script>
+        const VIEW_MODE = (() => {
+            const path = window.location.pathname.replace(/\/+$/, '') || '/';
+            if (path === '/vitals') return 'vitals';
+            if (path === '/swanganz') return 'swanganz';
+            if (path === '/imaging') return 'imaging';
+            if (path === '/full') return 'full';
+            return 'full';
+        })();
+
+        if (VIEW_MODE !== 'full') {
+            document.body.classList.add(`view-${VIEW_MODE}`);
+            const titles = {
+                vitals: 'Vital Signs',
+                swanganz: 'Swan-Ganz',
+                imaging: 'Imaging',
+            };
+            document.title = `V-Simulator — ${titles[VIEW_MODE] || VIEW_MODE}`;
+        } else {
+            document.title = 'V-Simulator — Full View';
+        }
+
         // Waveform canvas — ECG + SpO₂ pleth + BP art line + Swan-Ganz catheter; 6 s window
         let waveformMonitor = null;
 

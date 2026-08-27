@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>V-Simulator — Choose View</title>
+    <style>
+        :root {
+            --bg: #0a1a2a;
+            --card: #0f253a;
+            --border: #1a3a5a;
+            --text: #e0f0ff;
+            --muted: #a0c0e0;
+            --full: #9c27b0;
+            --vitals: #4caf50;
+            --swan: #3a8de0;
+            --imaging: #ff9800;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(ellipse at top, #12263a 0%, var(--bg) 55%);
+            color: var(--text);
+            font-family: Calibri, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: clamp(1.6rem, 4vw, 2.2rem);
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        .subtitle {
+            margin: 0 0 28px;
+            color: var(--muted);
+            font-size: clamp(1rem, 2.5vw, 1.2rem);
+            text-align: center;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(140px, 280px));
+            gap: 16px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        a.view-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 120px;
+            padding: 20px 16px;
+            text-decoration: none;
+            color: var(--text);
+            background: var(--card);
+            border: 2px solid var(--border);
+            border-top-width: 5px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: clamp(1.15rem, 3vw, 1.45rem);
+            text-align: center;
+            transition: background 0.15s ease, transform 0.1s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        a.view-btn:hover,
+        a.view-btn:focus {
+            background: #16324c;
+            outline: none;
+        }
+
+        a.view-btn:active {
+            transform: scale(0.98);
+        }
+
+        a.view-btn .hint {
+            margin-top: 8px;
+            font-size: 0.75em;
+            font-weight: normal;
+            color: var(--muted);
+        }
+
+        a.view-full { border-top-color: var(--full); }
+        a.view-vitals { border-top-color: var(--vitals); }
+        a.view-swan { border-top-color: var(--swan); }
+        a.view-imaging { border-top-color: var(--imaging); }
+
+        @media (max-width: 480px) {
+            .grid {
+                grid-template-columns: 1fr;
+                max-width: 360px;
+            }
+            a.view-btn {
+                min-height: 96px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>V-Simulator</h1>
+    <p class="subtitle">Choose which screen to open</p>
+    <nav class="grid" aria-label="Viewer screens">
+        <a class="view-btn view-full" href="/full">
+            Full View
+            <span class="hint">All panels together</span>
+        </a>
+        <a class="view-btn view-vitals" href="/vitals">
+            Vital Signs
+            <span class="hint">Waveforms &amp; numbers</span>
+        </a>
+        <a class="view-btn view-swan" href="/swanganz">
+            Swan-Ganz
+            <span class="hint">Hemodynamics grid</span>
+        </a>
+        <a class="view-btn view-imaging" href="/imaging">
+            Imaging
+            <span class="hint">Scenario images</span>
+        </a>
+    </nav>
+</body>
+</html>
