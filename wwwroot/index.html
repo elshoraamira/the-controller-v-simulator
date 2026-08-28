@@ -961,10 +961,10 @@
                         <span class="label">SVI</span><span class="unit">ml/m²</span><span class="value" id="picco-svi">40</span>
                     </div>
                     <div class="picco-cell pc-contract-teal">
-                        <span class="label">GEF</span><span class="unit">%</span><span class="value" id="picco-gef">25.0</span>
+                        <span class="label">GEF</span><span class="unit">%</span><span class="value" id="picco-gef">25</span>
                     </div>
                     <div class="picco-cell pc-contract-white">
-                        <span class="label">CFI</span><span class="unit">1/min</span><span class="value" id="picco-cfi">0.000</span>
+                        <span class="label">CFI</span><span class="unit">1/min</span><span class="value" id="picco-cfi">3.9</span>
                     </div>
                     <div class="picco-cell pc-contract-green">
                         <span class="label">CPI</span><span class="unit">W/m²</span><span class="value" id="picco-cpi">0.6</span>
@@ -2135,8 +2135,8 @@
             SI: 'svi',
         };
 
-        const PICCO_ONE_DECIMAL_PARAMS = new Set(['CO', 'CI', 'PVPI', 'CPI', 'GEF']);
-        const PICCO_THREE_DECIMAL_PARAMS = new Set(['CFI']);
+        const PICCO_ONE_DECIMAL_PARAMS = new Set(['CO', 'CI', 'PVPI', 'CPI', 'CFI']);
+        const PICCO_INTEGER_PARAMS = new Set(['GEF']);
 
         function highlightPiCCOCell(element) {
             if (!element) return;
@@ -2147,7 +2147,7 @@
         function formatPiCCOValue(param, value) {
             const numericValue = parseFloat(value);
             if (Number.isNaN(numericValue)) return value;
-            if (PICCO_THREE_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(3);
+            if (PICCO_INTEGER_PARAMS.has(param)) return Math.round(numericValue).toString();
             if (PICCO_ONE_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(1);
             return Math.round(numericValue).toString();
         }

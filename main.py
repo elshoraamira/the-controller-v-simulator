@@ -343,7 +343,7 @@ class Simulator(QMainWindow):
         "PVPI": (1.0, 3.0),
         "CPI": (0.5, 1.0),
         "GEF": (15, 30),
-        "CFI": (0.001, 0.015),
+        "CFI": (3.0, 5.0),
     }
     CLINICAL_NORMAL_RANGES = {
         "HR": (60, 100),
@@ -460,17 +460,16 @@ class Simulator(QMainWindow):
     PICCO_SLIDER_SCALE = {
         "PVPI": 10,
         "CPI": 100,
-        "CFI": 1000,
+        "CFI": 10,
     }
     PICCO_DECIMAL_PARAMS = {
         "CO": 1,
         "CI": 1,
         "PVPI": 1,
         "CPI": 1,
-        "GEF": 1,
-        "CFI": 3,
+        "CFI": 1,
     }
-    PICCO_FLOAT_PARAMS = frozenset({"PVPI", "CPI", "GEF", "CFI", "CO", "CI"})
+    PICCO_FLOAT_PARAMS = frozenset({"PVPI", "CPI", "CFI", "CO", "CI"})
 
     @classmethod
     def _get_clinical_config(cls):
@@ -629,7 +628,7 @@ class Simulator(QMainWindow):
             "SVRI": 2180, "PVRI": 270, "LCWI": 2.15, "LVSWI": 56,
             "RCWI": 0.39, "RVSWI": 7.5, "CI": 3.2,
             "PPV": 7, "SVV": 6, "GEDI": 700, "ELWI": 4, "PVPI": 1.0,
-            "CPI": 0.6, "GEF": 25.0, "CFI": 0.0,
+            "CPI": 0.6, "GEF": 25, "CFI": 3.9,
             "Weight": 68, "Height": 170, "Gender": "male", "BSA": 1.8, "PBW": 66, "notes": "",
         }
 

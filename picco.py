@@ -30,7 +30,8 @@ def calculate_picco_derived(params):
       PVR = ((mPAP - PAOP) / CO) × 80
       SVRI = SVR × BSA
       PVRI = PVR × BSA
-      CFI = CI / GEDVI        (GEDI stored as GEDVI)
+      CFI = CO / GEDV          where GEDV (L) = (GEDI × BSA) / 1000
+                               equivalently: (CI × 1000) / GEDI
     """
     hr = _as_float(params.get("HR"))
     co = _as_float(params.get("CO"))
@@ -55,11 +56,15 @@ def calculate_picco_derived(params):
     if sv is not None and gedi and gedi > 0 and bsa and bsa > 0:
         gedv = gedi * bsa
         if gedv > 0:
-            results["GEF"] = round((4 * sv) / gedv * 100, 1)
+            results["GEF"] = int(round((4 * sv) / gedv * 100))
 
     ci = results.get("CI", _as_float(params.get("CI")))
-    if ci is not None and gedi and gedi > 0:
-        results["CFI"] = round(ci / gedi, 3)
+    if co is not None and co > 0 and gedi and gedi > 0 and bsa and bsa > 0:
+        gedv_liters = (gedi * bsa) / 1000
+        if gedv_liters > 0:
+            results["CFI"] = round(co / gedv_liters, 1)
+    elif ci is not None and gedi and gedi > 0:
+        results["CFI"] = round(ci * 1000 / gedi, 1)
 
     if map_val is not None and cvpm is not None and co is not None and co > 0:
         results["SVR"] = _round_int((map_val - cvpm) * 80 / co)
