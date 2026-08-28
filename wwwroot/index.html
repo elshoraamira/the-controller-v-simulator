@@ -223,6 +223,9 @@
             grid-column: 2;
             grid-row: 2;
             border-top: 3px solid var(--accent-blue);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
         
         .panel-3 {
@@ -478,6 +481,49 @@
             font-size: 1.0em;
         }
 
+        /* Advanced monitor device views (Swan-Ganz / PiCCO / ECMO) */
+        .advanced-monitor-view {
+            width: 100%;
+            height: 100%;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .advanced-monitor-view[hidden] {
+            display: none !important;
+        }
+
+        .advanced-monitor-placeholder {
+            align-items: center;
+            justify-content: center;
+            background-color: #0a1420;
+        }
+
+        .advanced-monitor-placeholder .placeholder-content {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .advanced-monitor-placeholder .placeholder-icon {
+            font-size: 3rem;
+            margin-bottom: 12px;
+            opacity: 0.85;
+        }
+
+        .advanced-monitor-placeholder .placeholder-title {
+            font-size: clamp(1.4rem, 3vw, 2rem);
+            font-weight: bold;
+            color: var(--accent-blue);
+            margin-bottom: 8px;
+        }
+
+        .advanced-monitor-placeholder .placeholder-text {
+            font-size: clamp(1rem, 2vw, 1.25rem);
+            color: var(--muted, #a0c0e0);
+        }
+
         /* Swan-Ganz Panel */
         .swan-ganz-panel {
             display: grid;
@@ -546,13 +592,83 @@
         .sg-rvswi .label, .sg-rvswi .unit, .sg-rvswi .value { color: #64B5F6; }
         .sg-index .label, .sg-index .unit, .sg-index .value { color: #ff9800; }
 
-        /* Single-panel viewer modes (/vitals, /swanganz, /imaging) */
+        /* PiCCO Panel */
+        .picco-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 5px;
+            width: 100%;
+            height: 100%;
+            padding: 5px;
+        }
+
+        .picco-cell {
+            background-color: #1e1e1e;
+            border-radius: 6px;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            grid-template-rows: auto 1fr;
+            padding: 4px 6px;
+            gap: 1px 4px;
+            overflow: hidden;
+            font-weight: bold;
+        }
+
+        .picco-cell .label {
+            grid-column: 1;
+            grid-row: 1;
+            font-size: 15px;
+            line-height: 1.1;
+            align-self: start;
+        }
+
+        .picco-cell .unit {
+            grid-column: 2;
+            grid-row: 1;
+            font-size: 10px;
+            line-height: 1.1;
+            text-align: right;
+            align-self: start;
+            opacity: 0.9;
+            white-space: nowrap;
+        }
+
+        .picco-cell .value {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            line-height: 1;
+            text-align: center;
+            min-height: 0;
+            max-width: 100%;
+        }
+
+        .pc-preload .label, .pc-preload .unit, .pc-preload .value { color: #FFFFFF; }
+        .pc-gedi .label, .pc-gedi .unit, .pc-gedi .value { color: #08e8de; }
+        .pc-afterload .label, .pc-afterload .unit, .pc-afterload .value { color: #08e8de; }
+        .pc-lung .label, .pc-lung .unit, .pc-lung .value { color: #00FF08; }
+        .pc-contract-orange .label, .pc-contract-orange .unit, .pc-contract-orange .value { color: #ff9800; }
+        .pc-contract-teal .label, .pc-contract-teal .unit, .pc-contract-teal .value { color: #08e8de; }
+        .pc-contract-white .label, .pc-contract-white .unit, .pc-contract-white .value { color: #FFFFFF; }
+        .pc-contract-green .label, .pc-contract-green .unit, .pc-contract-green .value { color: #00FF08; }
+
+        /* Single-panel viewer modes (/vitals, /swanganz, /picco, /ecmo, /imaging) */
         body.view-vitals .top-row-container,
         body.view-vitals .panel-2,
         body.view-vitals .panel-3,
         body.view-swanganz .top-row-container,
         body.view-swanganz .panel-1,
         body.view-swanganz .panel-3,
+        body.view-picco .top-row-container,
+        body.view-picco .panel-1,
+        body.view-picco .panel-3,
+        body.view-ecmo .top-row-container,
+        body.view-ecmo .panel-1,
+        body.view-ecmo .panel-3,
         body.view-imaging .top-row-container,
         body.view-imaging .panel-1,
         body.view-imaging .panel-2 {
@@ -561,6 +677,8 @@
 
         body.view-vitals .main-content,
         body.view-swanganz .main-content,
+        body.view-picco .main-content,
+        body.view-ecmo .main-content,
         body.view-imaging .main-content {
             grid-template-columns: 1fr;
             grid-template-rows: 1fr;
@@ -570,6 +688,8 @@
 
         body.view-vitals .panel-1,
         body.view-swanganz .panel-2,
+        body.view-picco .panel-2,
+        body.view-ecmo .panel-2,
         body.view-imaging .panel-3 {
             grid-column: 1;
             grid-row: 1;
@@ -756,9 +876,10 @@
             </div>
         </div>
         
-        <!-- SWAN-GANZ PANEL -->
+        <!-- ADVANCED MONITORS PANEL (Swan-Ganz / PiCCO / ECMO) -->
         <div class="panel panel-2">
-            <div class="swan-ganz-panel">
+            <div class="advanced-monitor-view" data-device="swanganz">
+                <div class="swan-ganz-panel">
                 <div class="swan-ganz-cell sg-co">
                     <span class="label">CO</span><span class="unit">l/min</span><span class="value" id="swan-ganz-co">5.0</span>
                 </div>
@@ -807,6 +928,54 @@
                 <div class="swan-ganz-cell sg-rvswi">
                     <span class="label">RVSWI</span><span class="unit">g-m/m2</span><span class="value" id="swan-ganz-rvswi">7.50</span>
                 </div>
+                </div>
+            </div>
+            <div class="advanced-monitor-view advanced-monitor-placeholder" data-device="ecmo" hidden>
+                <div class="placeholder-content">
+                    <div class="placeholder-icon">🫀</div>
+                    <div class="placeholder-title">ECMO</div>
+                    <div class="placeholder-text">Coming soon</div>
+                </div>
+            </div>
+            <div class="advanced-monitor-view" data-device="picco" hidden>
+                <div class="picco-panel">
+                    <div class="picco-cell pc-preload">
+                        <span class="label">PPV</span><span class="unit">%</span><span class="value" id="picco-ppv">7</span>
+                    </div>
+                    <div class="picco-cell pc-preload">
+                        <span class="label">SVV</span><span class="unit">%</span><span class="value" id="picco-svv">6</span>
+                    </div>
+                    <div class="picco-cell pc-gedi">
+                        <span class="label">GEDI</span><span class="unit">ml/m²</span><span class="value" id="picco-gedi">700</span>
+                    </div>
+                    <div class="picco-cell pc-afterload">
+                        <span class="label">SVRI</span><span class="unit">dyn·s·cm⁵</span><span class="value" id="picco-svri">2180</span>
+                    </div>
+                    <div class="picco-cell pc-lung">
+                        <span class="label">ELWI</span><span class="unit">ml/kg</span><span class="value" id="picco-elwi">4</span>
+                    </div>
+                    <div class="picco-cell pc-lung">
+                        <span class="label">PVPI</span><span class="unit"></span><span class="value" id="picco-pvpi">1.0</span>
+                    </div>
+                    <div class="picco-cell pc-contract-orange">
+                        <span class="label">SVI</span><span class="unit">ml/m²</span><span class="value" id="picco-svi">40</span>
+                    </div>
+                    <div class="picco-cell pc-contract-teal">
+                        <span class="label">GEF</span><span class="unit">%</span><span class="value" id="picco-gef">25.0</span>
+                    </div>
+                    <div class="picco-cell pc-contract-white">
+                        <span class="label">CFI</span><span class="unit">1/min</span><span class="value" id="picco-cfi">0.000</span>
+                    </div>
+                    <div class="picco-cell pc-contract-green">
+                        <span class="label">CPI</span><span class="unit">W/m²</span><span class="value" id="picco-cpi">0.6</span>
+                    </div>
+                    <div class="picco-cell pc-contract-orange">
+                        <span class="label">CO</span><span class="unit">L/min</span><span class="value" id="picco-co">6.0</span>
+                    </div>
+                    <div class="picco-cell pc-contract-orange">
+                        <span class="label">CI</span><span class="unit">L/min/m²</span><span class="value" id="picco-ci">3.2</span>
+                    </div>
+                </div>
             </div>
         </div>
         
@@ -833,21 +1002,64 @@
             const path = window.location.pathname.replace(/\/+$/, '') || '/';
             if (path === '/vitals') return 'vitals';
             if (path === '/swanganz') return 'swanganz';
+            if (path === '/picco') return 'picco';
+            if (path === '/ecmo') return 'ecmo';
             if (path === '/imaging') return 'imaging';
             if (path === '/full') return 'full';
             return 'full';
         })();
+
+        const ADVANCED_MONITOR_DEVICE_LABELS = {
+            swanganz: 'Swan-Ganz',
+            picco: 'PiCCO',
+            ecmo: 'ECMO',
+        };
+
+        const DEDICATED_ADVANCED_MONITOR_VIEW = {
+            swanganz: 'swanganz',
+            picco: 'picco',
+            ecmo: 'ecmo',
+        }[VIEW_MODE] || null;
+
+        function showAdvancedMonitorDevice(device) {
+            const activeDevice = device || 'swanganz';
+            document.querySelectorAll('.advanced-monitor-view').forEach((el) => {
+                el.hidden = el.dataset.device !== activeDevice;
+            });
+            if (VIEW_MODE === 'full') {
+                const label = ADVANCED_MONITOR_DEVICE_LABELS[activeDevice] || activeDevice;
+                document.title = `V-Simulator — Full View (${label})`;
+            }
+        }
+
+        function updateAdvancedMonitorDevice(device) {
+            if (DEDICATED_ADVANCED_MONITOR_VIEW) {
+                showAdvancedMonitorDevice(DEDICATED_ADVANCED_MONITOR_VIEW);
+                return;
+            }
+            if (VIEW_MODE === 'full') {
+                showAdvancedMonitorDevice(device || 'swanganz');
+            }
+        }
 
         if (VIEW_MODE !== 'full') {
             document.body.classList.add(`view-${VIEW_MODE}`);
             const titles = {
                 vitals: 'Vital Signs',
                 swanganz: 'Swan-Ganz',
+                picco: 'PiCCO',
+                ecmo: 'ECMO',
                 imaging: 'Imaging',
             };
             document.title = `V-Simulator — ${titles[VIEW_MODE] || VIEW_MODE}`;
         } else {
             document.title = 'V-Simulator — Full View';
+        }
+
+        if (DEDICATED_ADVANCED_MONITOR_VIEW) {
+            showAdvancedMonitorDevice(DEDICATED_ADVANCED_MONITOR_VIEW);
+        } else if (VIEW_MODE === 'full') {
+            showAdvancedMonitorDevice('swanganz');
         }
 
         // Waveform canvas — ECG + SpO₂ pleth + BP art line + Swan-Ganz catheter; 6 s window
@@ -1914,6 +2126,49 @@
             }
         }
 
+        const PICCO_PARAMS = [
+            'PPV', 'SVV', 'GEDI', 'SVRI', 'ELWI', 'PVPI',
+            'SI', 'GEF', 'CFI', 'CPI', 'CO', 'CI'
+        ];
+
+        const PICCO_VIEWER_IDS = {
+            SI: 'svi',
+        };
+
+        const PICCO_ONE_DECIMAL_PARAMS = new Set(['CO', 'CI', 'PVPI', 'CPI', 'GEF']);
+        const PICCO_THREE_DECIMAL_PARAMS = new Set(['CFI']);
+
+        function highlightPiCCOCell(element) {
+            if (!element) return;
+            element.parentElement.classList.add('highlight');
+            setTimeout(() => element.parentElement.classList.remove('highlight'), 500);
+        }
+
+        function formatPiCCOValue(param, value) {
+            const numericValue = parseFloat(value);
+            if (Number.isNaN(numericValue)) return value;
+            if (PICCO_THREE_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(3);
+            if (PICCO_ONE_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(1);
+            return Math.round(numericValue).toString();
+        }
+
+        function updatePiCCOParameter(param, value) {
+            const viewerKey = PICCO_VIEWER_IDS[param] || param.toLowerCase();
+            const element = document.getElementById(`picco-${viewerKey}`);
+            if (element) {
+                element.textContent = formatPiCCOValue(param, value);
+                highlightPiCCOCell(element);
+            }
+        }
+
+        function updatePiCCOFromPayload(data) {
+            PICCO_PARAMS.forEach((param) => {
+                if (data[param] !== undefined) {
+                    updatePiCCOParameter(param, parseFloat(data[param]));
+                }
+            });
+        }
+
         function updateWeight(value) {
             const element = document.getElementById('weight-value');
             // Ensure value is treated as a number and rounded
@@ -2081,10 +2336,15 @@
             if (data.PAWP !== undefined) updatePAWP(parseFloat(data.PAWP));
             if (data.catheter_profile !== undefined) updateCatheterProfile(data.catheter_profile);
             if (data.ecg_profile !== undefined) updateEcgProfile(data.ecg_profile);
+            if (data.advanced_monitor_device !== undefined) {
+                updateAdvancedMonitorDevice(data.advanced_monitor_device);
+            }
 
             SWAN_GANZ_PARAMS.forEach(param => {
                 if (data[param] !== undefined) updateSwanGanzParameter(param, parseFloat(data[param]));
             });
+
+            updatePiCCOFromPayload(data);
             
             if (data.notes !== undefined) notesElement.value = data.notes;
 
@@ -2114,10 +2374,15 @@
             if (data.PAWP !== undefined) updatePAWP(data.PAWP);
             if (data.catheter_profile !== undefined) updateCatheterProfile(data.catheter_profile);
             if (data.ecg_profile !== undefined) updateEcgProfile(data.ecg_profile);
+            if (data.advanced_monitor_device !== undefined) {
+                updateAdvancedMonitorDevice(data.advanced_monitor_device);
+            }
 
             SWAN_GANZ_PARAMS.forEach(param => {
                 if (data[param] !== undefined) updateSwanGanzParameter(param, data[param]);
             });
+
+            updatePiCCOFromPayload(data);
             
             if (data.notes) notesElement.value = data.notes;
 

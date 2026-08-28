@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QVBoxLayout, QWidget,
                             QLabel, QLineEdit, QPushButton, QComboBox, 
                             QScrollArea, QGroupBox, QHBoxLayout, QMessageBox,
                             QGridLayout, QTextEdit, QSlider, QFrame, QButtonGroup,
-                            QFileDialog, QSizePolicy)
+                            QFileDialog, QSizePolicy, QStackedWidget)
 from PyQt5.QtGui import QDoubleValidator, QPixmap, QFont
 from PyQt5.QtCore import Qt, QTimer
 from flask import Flask, send_from_directory, send_file, redirect
@@ -17,8 +17,11 @@ from flask_socketio import SocketIO
 import webbrowser
 
 from hemodynamics import calculate_swan_ganz
+from picco import calculate_picco_derived
 
-VIEWER_PANEL_PATHS = ("vitals", "swanganz", "imaging")
+VIEWER_PANEL_PATHS = ("vitals", "swanganz", "picco", "ecmo", "imaging")
+ADVANCED_MONITOR_DEVICES = ("swanganz", "ecmo", "picco")
+ADVANCED_MONITOR_DEVICE_INDEX = {"swanganz": 0, "ecmo": 1, "picco": 2}
 
 
 def get_lan_ip():
@@ -163,6 +166,8 @@ def serve_viewer_menu():
 @app.route('/full')
 @app.route('/vitals')
 @app.route('/swanganz')
+@app.route('/picco')
+@app.route('/ecmo')
 @app.route('/imaging')
 def serve_viewer_panel():
     return _serve_viewer_page()
@@ -330,6 +335,16 @@ class Simulator(QMainWindow):
         "RVSW": (8, 16),
         "RVSWI": (5, 10),
     }
+    PICCO_NORMAL_RANGES = {
+        "PPV": (7, 13),
+        "SVV": (6, 12),
+        "GEDI": (680, 800),
+        "ELWI": (3, 7),
+        "PVPI": (1.0, 3.0),
+        "CPI": (0.5, 1.0),
+        "GEF": (15, 30),
+        "CFI": (0.001, 0.015),
+    }
     CLINICAL_NORMAL_RANGES = {
         "HR": (60, 100),
         "SpO2": (95, 100),
@@ -343,6 +358,7 @@ class Simulator(QMainWindow):
         "PAP_D": (9, 9),
         "CVPm": (2, 8),
         **SWAN_GANZ_NORMAL_RANGES,
+        **PICCO_NORMAL_RANGES,
     }
     # Extend allowed slider/input limits beyond normal + bundled scenario values.
     SCENARIO_RANGE_MARGIN_RATIO = 0.35
@@ -370,6 +386,10 @@ class Simulator(QMainWindow):
         "RCWI": 0,
         "RVSW": 0,
         "RVSWI": 0,
+        "PPV": 0,
+        "SVV": 0,
+        "ELWI": 0,
+        "GEF": 0,
     }
     PARAM_ALLOWED_MAX_OVERRIDES = {
         "HR": 180,
@@ -390,12 +410,19 @@ class Simulator(QMainWindow):
         "RCWI": 5,
         "RVSW": 30,
         "RVSWI": 30,
+        "PPV": 30,
+        "SVV": 30,
+        "GEDI": 1200,
+        "ELWI": 15,
+        "GEF": 100,
+        "CPI": 90,
     }
     SCENARIO_RANGE_INTEGER_PARAMS = {
         "HR", "SpO2", # "ScvO2",
         "BP_S", "BP_D", # "RR", "EtCO2",
         "PAWP",
         "PAP_S", "PAP_D", "CVPm", "SV", "SI", "SVR", "SVRI", "PVR", "PVRI",
+        "PPV", "SVV", "GEDI", "ELWI", "GEF",
     }
     SWAN_GANZ_TWO_DECIMAL_PARAMS = {
         "LCW", "LCWI", "LVSW", "LVSWI", "RCW", "RCWI", "RVSW", "RVSWI"
@@ -412,6 +439,38 @@ class Simulator(QMainWindow):
         "RVSW": 100,
         "RVSWI": 100,
     }
+    PICCO_PARAM_UNITS = [
+        ("PPV", "%"),
+        ("SVV", "%"),
+        ("GEDI", "ml/m²"),
+        ("SVRI", "dyn·s·cm⁵"),
+        ("ELWI", "ml/kg"),
+        ("PVPI", ""),
+        ("SVI", "ml/m²"),
+        ("GEF", "%"),
+        ("CFI", "1/min"),
+        ("CPI", "W/m²"),
+        ("CO", "L/min"),
+        ("CI", "L/min/m²"),
+    ]
+    PICCO_PARAM_KEYS = {
+        "SVI": "SI",
+    }
+    PICCO_READ_ONLY_PARAMS = set()
+    PICCO_SLIDER_SCALE = {
+        "PVPI": 10,
+        "CPI": 100,
+        "CFI": 1000,
+    }
+    PICCO_DECIMAL_PARAMS = {
+        "CO": 1,
+        "CI": 1,
+        "PVPI": 1,
+        "CPI": 1,
+        "GEF": 1,
+        "CFI": 3,
+    }
+    PICCO_FLOAT_PARAMS = frozenset({"PVPI", "CPI", "GEF", "CFI", "CO", "CI"})
 
     @classmethod
     def _get_clinical_config(cls):
@@ -481,7 +540,15 @@ class Simulator(QMainWindow):
         return allowed
 
     def _param_slider_scale(self, param):
+        if param in self.PICCO_SLIDER_SCALE:
+            return self.PICCO_SLIDER_SCALE[param]
         return self.SWAN_GANZ_SLIDER_SCALE.get(param, 1)
+
+    def _param_uses_slider_scale(self, param):
+        return param in self.PICCO_SLIDER_SCALE or param in self.SWAN_GANZ_SLIDER_SCALE
+
+    def _picco_storage_key(self, label):
+        return self.PICCO_PARAM_KEYS.get(label, label)
 
     def _param_slider_range(self, param):
         lo, hi = self.param_ranges.get(param, (0, 100))
@@ -497,6 +564,9 @@ class Simulator(QMainWindow):
     def _format_param_value(self, param, value):
         if value in ["", None]:
             return ""
+        if param in self.PICCO_DECIMAL_PARAMS:
+            decimals = self.PICCO_DECIMAL_PARAMS[param]
+            return f"{float(value):.{decimals}f}"
         if param in self.SWAN_GANZ_SLIDER_SCALE:
             decimals = 2 if param in self.SWAN_GANZ_TWO_DECIMAL_PARAMS else 1
             return f"{float(value):.{decimals}f}"
@@ -509,7 +579,7 @@ class Simulator(QMainWindow):
     def _param_arrow_step(self, param):
         if param in self.SWAN_GANZ_TWO_DECIMAL_PARAMS:
             return 0.01
-        if param in self.SWAN_GANZ_SLIDER_SCALE:
+        if self._param_uses_slider_scale(param):
             return 0.1
         if param == "BSA":
             return 0.01
@@ -552,11 +622,14 @@ class Simulator(QMainWindow):
             "CVPm": 5, "PAWP": 9,
             "catheter_profile": "RA",
             "ecg_profile": "NORMAL",
+            "advanced_monitor_device": "swanganz",
             "CO": 6.0,
             "SV": 80, "SVR": 1000, "PVR": 70, "LCW": 3.8,
             "LVSW": 81, "RCW": 0.7, "RVSW": 12, "SI": 40,
             "SVRI": 2180, "PVRI": 270, "LCWI": 2.15, "LVSWI": 56,
             "RCWI": 0.39, "RVSWI": 7.5, "CI": 3.2,
+            "PPV": 7, "SVV": 6, "GEDI": 700, "ELWI": 4, "PVPI": 1.0,
+            "CPI": 0.6, "GEF": 25.0, "CFI": 0.0,
             "Weight": 68, "Height": 170, "Gender": "male", "BSA": 1.8, "PBW": 66, "notes": "",
         }
 
@@ -576,6 +649,7 @@ class Simulator(QMainWindow):
         self.loaded_scenario_images = []
         self.current_image_index = -1
         self.swan_ganz_scroll = None
+        self.picco_scroll = None
         self.active_scenario_name = None
         self._viewer_push_timer = QTimer(self)
         self._viewer_push_timer.setSingleShot(True)
@@ -655,14 +729,14 @@ class Simulator(QMainWindow):
         
         self.scenarios_panel = self.create_scenarios_panel()
         self.vitals_panel = self.create_vitals_panel()
-        self.swan_ganz_panel = self.create_swan_ganz_panel()
+        self.advanced_monitors_panel = self.create_advanced_monitors_panel()
         self.patient_panel = self.create_patient_status_panel()
         self.discussion_panel = self.create_discussion_panel()
         self.imaging_panel = self.create_imaging_panel()
         
         main_grid.addWidget(self.scenarios_panel, 0, 0, 1, 1) 
         main_grid.addWidget(self.vitals_panel, 0, 1, 1, 1)
-        main_grid.addWidget(self.swan_ganz_panel, 0, 2, 1, 1)
+        main_grid.addWidget(self.advanced_monitors_panel, 0, 2, 1, 1)
         
         main_grid.addWidget(self.patient_panel, 1, 0, 1, 1)
         main_grid.addWidget(self.discussion_panel, 1, 1, 1, 1)
@@ -688,6 +762,19 @@ class Simulator(QMainWindow):
             btn.blockSignals(True)
             btn.setChecked(name == profile)
             btn.blockSignals(False)
+
+    def _sync_advanced_monitor_tab_checks(self):
+        device = self.current_params.get("advanced_monitor_device", "swanganz")
+        for name, btn in getattr(self, "advanced_monitor_buttons", {}).items():
+            btn.blockSignals(True)
+            btn.setChecked(name == device)
+            btn.blockSignals(False)
+        stack = getattr(self, "advanced_monitor_stack", None)
+        if stack is not None:
+            stack.setCurrentIndex(ADVANCED_MONITOR_DEVICE_INDEX.get(device, 0))
+        calculate_btn = getattr(self, "advanced_monitor_calculate_btn", None)
+        if calculate_btn is not None:
+            calculate_btn.setVisible(device in ("swanganz", "picco"))
 
     def _sync_active_scenario_ui(self):
         if self.active_scenario_name:
@@ -1481,7 +1568,7 @@ class Simulator(QMainWindow):
         
         return panel
 
-    def create_swan_ganz_panel(self):
+    def create_advanced_monitors_panel(self):
         panel = QFrame()
         panel.setFrameShape(QFrame.StyledPanel)
         panel.setStyleSheet("""
@@ -1494,7 +1581,7 @@ class Simulator(QMainWindow):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
         
-        title = ClickableViewerTitleLabel(self, "swanganz", "Swan-Ganz")
+        title = ClickableViewerTitleLabel(self, "full", "Advanced Monitors")
         title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         header_font = QFont(title.font())
@@ -1518,14 +1605,90 @@ class Simulator(QMainWindow):
             }
         """)
         calculate_button.setFixedHeight(title.sizeHint().height())
-        calculate_button.clicked.connect(self.calculate_swan_ganz_values)
+        calculate_button.clicked.connect(self.run_advanced_monitor_calculate)
+        self.advanced_monitor_calculate_btn = calculate_button
 
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(0)
         header.addWidget(title, 1)
         header.addWidget(calculate_button, 0)
+
+        tab_row = QHBoxLayout()
+        tab_row.setSpacing(6)
+        self.advanced_monitor_button_group = QButtonGroup(panel)
+        self.advanced_monitor_button_group.setExclusive(True)
+        self.advanced_monitor_buttons = {}
+        active_device = self.current_params.get("advanced_monitor_device", "swanganz")
+
+        for device, label in (("swanganz", "Swan-Ganz"), ("ecmo", "ECMO"), ("picco", "PiCCO")):
+            btn = QPushButton(label)
+            btn.setCheckable(True)
+            btn.setChecked(device == active_device)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setMinimumHeight(36)
+            btn.setStyleSheet("""
+                QPushButton {
+                    min-height: 36px;
+                    font-size: 14px;
+                    padding: 6px 10px;
+                    color: white;
+                    font-weight: bold;
+                    border: 1px solid white;
+                    border-radius: 4px;
+                }
+                QPushButton:hover {
+                    background-color: #333;
+                }
+                QPushButton:checked {
+                    background-color: #3a8de0;
+                    border: 2px solid white;
+                }
+            """)
+            btn.clicked.connect(lambda checked, d=device: self.set_advanced_monitor_device(d))
+            self.advanced_monitor_button_group.addButton(btn)
+            self.advanced_monitor_buttons[device] = btn
+            tab_row.addWidget(btn)
+
+        self.advanced_monitor_stack = QStackedWidget()
+        self.advanced_monitor_stack.addWidget(self._create_swan_ganz_controls_page())
+        self.advanced_monitor_stack.addWidget(self._create_advanced_monitor_placeholder_page("ECMO"))
+        self.advanced_monitor_stack.addWidget(self._create_picco_controls_page())
+        self.advanced_monitor_stack.setCurrentIndex(
+            ADVANCED_MONITOR_DEVICE_INDEX.get(active_device, 0)
+        )
+        calculate_button.setVisible(active_device in ("swanganz", "picco"))
         
+        layout.addLayout(header)
+        layout.addLayout(tab_row)
+        layout.addWidget(self.advanced_monitor_stack, 1)
+        
+        return panel
+
+    def _create_advanced_monitor_placeholder_page(self, device_name):
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(12, 12, 12, 12)
+
+        label = QLabel(f"{device_name}\n\nComing soon")
+        label.setAlignment(Qt.AlignCenter)
+        label.setStyleSheet("""
+            font-size: 18px;
+            color: #a0c0e0;
+            font-weight: bold;
+            padding: 24px;
+        """)
+        page_layout.addStretch(1)
+        page_layout.addWidget(label)
+        page_layout.addStretch(1)
+        return page
+
+    def _create_swan_ganz_controls_page(self):
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(0)
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -1706,11 +1869,211 @@ class Simulator(QMainWindow):
             grid.addWidget(slider, i, 1)
             grid.addWidget(input_field, i, 2)
         
-        layout.addLayout(header)
-        layout.addWidget(scroll)
+        page_layout.addWidget(scroll)
         self.swan_ganz_scroll = scroll
         
-        return panel
+        return page
+
+    def _create_picco_controls_page(self):
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("""
+            QScrollArea {
+                border: none;
+                background: transparent;
+            }
+            QScrollBar:vertical {
+                background: #D3D3D3;
+                width: 12px;
+                border-radius: 6px;
+                margin: 0px;
+            }
+            QScrollBar::handle:vertical {
+                background: #000000;
+                min-height: 20px;
+                border-radius: 6px;
+            }
+            QScrollBar::add-line:vertical, 
+            QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+            QScrollBar::add-page:vertical, 
+            QScrollBar::sub-page:vertical {
+                background: none;
+            }
+        """)
+
+        content = QWidget()
+        scroll.setWidget(content)
+
+        grid = QGridLayout(content)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 3)
+        grid.setColumnStretch(2, 1)
+
+        color_map = {
+            "PPV": "#FFFFFF",
+            "SVV": "#FFFFFF",
+            "GEDI": "#08e8de",
+            "SVRI": "#08e8de",
+            "ELWI": "#00FF08",
+            "PVPI": "#00FF08",
+            "SVI": "#FF9800",
+            "GEF": "#08e8de",
+            "CFI": "#FFFFFF",
+            "CPI": "#00FF08",
+            "CO": "#FF9800",
+            "CI": "#FF9800",
+        }
+
+        for i, (label, unit) in enumerate(self.PICCO_PARAM_UNITS):
+            param = self._picco_storage_key(label)
+            color = color_map.get(label, "white")
+            read_only = param in self.PICCO_READ_ONLY_PARAMS
+
+            param_label = QLabel(f"{label} ({unit}):" if unit else f"{label}:")
+            param_label.setStyleSheet(f"""
+                font-size: 14px;
+                color: {color};
+                font-weight: bold;
+            """)
+            param_label.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+
+            input_field = self._create_param_line_edit(
+                param,
+                self.current_params.get(param, ""),
+                arrow_enabled=not read_only,
+            )
+            input_field.setObjectName(f"picco_{param}")
+            input_field.setAlignment(Qt.AlignCenter)
+            input_field.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+            if read_only:
+                input_field.setReadOnly(True)
+                input_field.setStyleSheet("""
+                    QLineEdit {
+                        min-height: 28px;
+                        max-width: 50px;
+                        min-width: 40px;
+                        font-size: 14px;
+                        padding: 4px;
+                        color: #aaa;
+                        font-weight: bold;
+                        background-color: #333;
+                        border: 1px solid white;
+                        text-align: center;
+                    }
+                """)
+            else:
+                input_field.setStyleSheet(f"""
+                    QLineEdit {{
+                        min-height: 28px;
+                        max-width: 50px;
+                        min-width: 40px;
+                        font-size: 14px;
+                        padding: 4px;
+                        color: {color};
+                        font-weight: bold;
+                        background-color: #000000;
+                        border: 1px solid white;
+                        text-align: center;
+                    }}
+                """)
+                input_field.editingFinished.connect(lambda p=param: self.apply_param_from_text(p))
+
+            slider = QSlider(Qt.Horizontal)
+            if self._param_uses_slider_scale(param):
+                slider_min, slider_max = self._param_slider_range(param)
+                param_lo, _ = self.param_ranges.get(param, (0, 100))
+                current_value = float(self.current_params.get(param, param_lo))
+                slider_value = self._value_to_slider(param, current_value)
+                slider.setRange(slider_min, slider_max)
+                slider.setValue(slider_value)
+            else:
+                min_val, max_val = self.param_ranges.get(param, (0, 100))
+                current_value = float(self.current_params.get(param, min_val))
+                slider_value = int(round(current_value))
+                slider.setRange(int(round(min_val)), int(round(max_val)))
+                slider.setValue(slider_value)
+
+            slider.setSingleStep(1)
+            slider.setPageStep(5)
+            slider.setObjectName(f"slider_picco_{param}")
+            slider.setCursor(Qt.PointingHandCursor)
+            slider.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+
+            if read_only:
+                slider.setEnabled(False)
+                slider.setStyleSheet("""
+                    QSlider {
+                        min-height: 20px;
+                        border: none;
+                    }
+                    QSlider::groove:horizontal {
+                        height: 6px;
+                        background: #666;
+                        margin: 0px;
+                        border-radius: 3px;
+                    }
+                    QSlider::handle:horizontal {
+                        background: #666;
+                        width: 18px;
+                        height: 18px;
+                        margin: -6px 0;
+                        border-radius: 9px;
+                    }
+                    QSlider::sub-page:horizontal {
+                        background: #666;
+                        border-radius: 3px;
+                    }
+                """)
+            else:
+                slider.setStyleSheet(f"""
+                    QSlider {{
+                        min-height: 20px;
+                        border: none;
+                    }}
+                    QSlider::groove:horizontal {{
+                        height: 6px;
+                        background: #d3d3d3;
+                        margin: 0px;
+                        border-radius: 3px;
+                    }}
+                    QSlider::handle:horizontal {{
+                        background: {color};
+                        width: 18px;
+                        height: 18px;
+                        margin: -6px 0;
+                        border-radius: 9px;
+                    }}
+                    QSlider::sub-page:horizontal {{
+                        background: {color};
+                        border-radius: 3px;
+                    }}
+                """)
+                slider.valueChanged.connect(lambda value, p=param: self.update_param_from_slider(p, value))
+
+            grid.addWidget(param_label, i, 0)
+            grid.addWidget(slider, i, 1)
+            grid.addWidget(input_field, i, 2)
+
+        page_layout.addWidget(scroll)
+        self.picco_scroll = scroll
+        return page
+
+    def set_advanced_monitor_device(self, device):
+        if device not in ADVANCED_MONITOR_DEVICE_INDEX:
+            return
+        self.current_params["advanced_monitor_device"] = device
+        self._sync_advanced_monitor_tab_checks()
+        self.schedule_viewer_update(immediate=True)
 
     def create_patient_status_panel(self):
         panel = QFrame()
@@ -2062,12 +2425,21 @@ class Simulator(QMainWindow):
             return self.swan_ganz_scroll.verticalScrollBar().value()
         return 0
 
+    def _get_picco_scroll_pos(self):
+        if self.picco_scroll:
+            return self.picco_scroll.verticalScrollBar().value()
+        return 0
+
     def _set_swan_ganz_scroll_pos(self, pos):
         if self.swan_ganz_scroll:
             self.swan_ganz_scroll.verticalScrollBar().setValue(pos)
 
+    def _set_picco_scroll_pos(self, pos):
+        if self.picco_scroll:
+            self.picco_scroll.verticalScrollBar().setValue(pos)
+
     def sync_derived_params(self):
-        """Recalculate derived pressures and mirror linked monitor / Swan-Ganz values."""
+        """Recalculate derived pressures and mirror linked monitor values."""
         scroll_pos = self._get_swan_ganz_scroll_pos()
         derived = [
             ("BP_S", "BP_D", "MAP", None),
@@ -2085,7 +2457,7 @@ class Simulator(QMainWindow):
 
     def set_param_input_text(self, param, value):
         text = self._format_param_value(param, value)
-        for prefix in ("vitals_", "swan_ganz_", "patient_"):
+        for prefix in ("vitals_", "swan_ganz_", "picco_", "patient_"):
             input_field = self.findChild(QLineEdit, f"{prefix}{param}")
             if input_field:
                 input_field.blockSignals(True)
@@ -2116,17 +2488,20 @@ class Simulator(QMainWindow):
 
     def update_param_from_slider(self, param, value):
         try:
-            if param in self.SWAN_GANZ_SLIDER_SCALE:
+            if self._param_uses_slider_scale(param):
                 scaled_value = self._slider_to_value(param, value)
             else:
                 scaled_value = value
 
             scaled_value = self._clamp_param_value(param, scaled_value)
 
-            expected_slider = self._value_to_slider(param, scaled_value) if param in self.SWAN_GANZ_SLIDER_SCALE else int(round(scaled_value))
+            expected_slider = (
+                self._value_to_slider(param, scaled_value)
+                if self._param_uses_slider_scale(param)
+                else int(round(scaled_value))
+            )
             if expected_slider != value:
-                slider = self.findChild(QSlider, f"slider_{param}")
-                if slider:
+                for slider in self._find_param_sliders(param):
                     slider.blockSignals(True)
                     slider.setValue(expected_slider)
                     slider.blockSignals(False)
@@ -2195,11 +2570,19 @@ class Simulator(QMainWindow):
             return 0
         
     def _find_param_input(self, param):
-        for prefix in ("vitals_", "swan_ganz_", "patient_"):
+        for prefix in ("vitals_", "swan_ganz_", "picco_", "patient_"):
             input_field = self.findChild(QLineEdit, f"{prefix}{param}")
             if input_field:
                 return input_field
         return None
+
+    def _find_param_sliders(self, param):
+        sliders = []
+        for name in (f"slider_{param}", f"slider_picco_{param}"):
+            slider = self.findChild(QSlider, name)
+            if slider:
+                sliders.append(slider)
+        return sliders
 
     def _apply_pressure_constraints(self, param, value):
         value = float(value)
@@ -2225,18 +2608,22 @@ class Simulator(QMainWindow):
         num_value = float(num_value)
         min_val, max_val = self.param_ranges.get(param, (0, 100))
         num_value = max(min_val, min(num_value, max_val))
+        if param == "PVPI":
+            num_value = max(1.0, min(num_value, 4.0))
         if param in {"BP_S", "BP_D", "PAP_S", "PAP_D"}:
             num_value = self._apply_pressure_constraints(param, num_value)
         return num_value
 
     def _sync_slider_to_param(self, param, num_value):
-        slider = self.findChild(QSlider, f"slider_{param}")
-        if not slider or not slider.isEnabled():
-            return
-        slider_value = self._value_to_slider(param, num_value) if param in self.SWAN_GANZ_SLIDER_SCALE else int(round(float(num_value)))
-        slider.blockSignals(True)
-        slider.setValue(slider_value)
-        slider.blockSignals(False)
+        slider_value = (
+            self._value_to_slider(param, num_value)
+            if self._param_uses_slider_scale(param)
+            else int(round(float(num_value)))
+        )
+        for slider in self._find_param_sliders(param):
+            slider.blockSignals(True)
+            slider.setValue(slider_value)
+            slider.blockSignals(False)
 
     def apply_param_from_text(self, param):
         if param in {"MAP", "PAP_MEAN"}:
@@ -2345,10 +2732,10 @@ class Simulator(QMainWindow):
         scroll_pos = self._get_swan_ganz_scroll_pos()
         self.sync_derived_params()
         for param, value in self.current_params.items():
-            if param in ["Gender", "notes", "catheter_profile", "ecg_profile"]:
+            if param in ["Gender", "notes", "catheter_profile", "ecg_profile", "advanced_monitor_device"]:
                 continue
             text = self._format_param_value(param, value)
-            for prefix in ("vitals_", "swan_ganz_", "patient_"):
+            for prefix in ("vitals_", "swan_ganz_", "picco_", "patient_"):
                 input_field = self.findChild(QLineEdit, f"{prefix}{param}")
                 if input_field:
                     input_field.blockSignals(True)
@@ -2356,13 +2743,13 @@ class Simulator(QMainWindow):
                     input_field.blockSignals(False)
         
         for param, value in self.current_params.items():
-            if param in ["Gender", "notes", "catheter_profile", "ecg_profile"]:
+            if param in ["Gender", "notes", "catheter_profile", "ecg_profile", "advanced_monitor_device"]:
                 continue
             slider = self.findChild(QSlider, f"slider_{param}")
             if slider and slider.isEnabled():
                 try:
                     float_value = float(value) if value != "" else 0.0
-                    slider_value = self._value_to_slider(param, float_value) if param in self.SWAN_GANZ_SLIDER_SCALE else int(round(float_value))
+                    slider_value = self._value_to_slider(param, float_value) if self._param_uses_slider_scale(param) else int(round(float_value))
                     slider.blockSignals(True)
                     slider.setValue(slider_value)
                     slider.blockSignals(False)
@@ -2384,6 +2771,7 @@ class Simulator(QMainWindow):
 
         self._sync_catheter_button_checks()
         self._sync_ecg_button_checks()
+        self._sync_advanced_monitor_tab_checks()
 
         self._set_swan_ganz_scroll_pos(scroll_pos)
     
@@ -2421,6 +2809,13 @@ class Simulator(QMainWindow):
             self.current_params["notes"] = self.notes_field.toPlainText()
         self.schedule_viewer_update()
 
+    def run_advanced_monitor_calculate(self):
+        device = self.current_params.get("advanced_monitor_device", "swanganz")
+        if device == "picco":
+            self.calculate_picco_values()
+        elif device == "swanganz":
+            self.calculate_swan_ganz_values()
+
     def calculate_swan_ganz_values(self):
         """Overwrite Swan-Ganz derived fields from current vitals + CO + BSA."""
         results = calculate_swan_ganz(self.current_params)
@@ -2430,6 +2825,17 @@ class Simulator(QMainWindow):
             self.set_param_input_text(param, value)
             self._sync_slider_to_param(param, value)
         self._set_swan_ganz_scroll_pos(scroll_pos)
+        self.schedule_viewer_update(immediate=True)
+
+    def calculate_picco_values(self):
+        """Overwrite PiCCO calculated fields from current vitals + manual inputs."""
+        results = calculate_picco_derived(self.current_params)
+        scroll_pos = self._get_picco_scroll_pos()
+        for param, value in results.items():
+            self.current_params[param] = value
+            self.set_param_input_text(param, value)
+            self._sync_slider_to_param(param, value)
+        self._set_picco_scroll_pos(scroll_pos)
         self.schedule_viewer_update(immediate=True)
 
     def schedule_viewer_update(self, immediate=False):
@@ -2453,6 +2859,7 @@ class Simulator(QMainWindow):
             "PAP_MEAN",
             "CVPm", "PAWP",
             *[param for param, _ in self.SWAN_GANZ_PARAM_UNITS],
+            "PPV", "SVV", "GEDI", "ELWI", "PVPI", "CPI", "GEF", "CFI",
             "Weight", "Height", "Gender", "BSA", "PBW",
         ]
         for param in param_list:
@@ -2462,14 +2869,22 @@ class Simulator(QMainWindow):
             try:
                 if param in ["Gender", "notes"]:
                     update_data[param] = str(value) if value not in ["", None] else ""
-                elif param in self.SWAN_GANZ_SLIDER_SCALE or param in ["BSA", "PBW"]:
+                elif (
+                    param in self.SWAN_GANZ_SLIDER_SCALE
+                    or param in self.PICCO_FLOAT_PARAMS
+                    or param in ["BSA", "PBW"]
+                ):
                     update_data[param] = float(value) if value not in ["", None] else 0.0
                 else:
                     update_data[param] = int(float(value)) if value not in ["", None] else 0
             except (ValueError, TypeError):
                 if param == "Gender":
                     update_data[param] = "male"
-                elif param in self.SWAN_GANZ_SLIDER_SCALE or param in ["BSA", "PBW"]:
+                elif (
+                    param in self.SWAN_GANZ_SLIDER_SCALE
+                    or param in self.PICCO_FLOAT_PARAMS
+                    or param in ["BSA", "PBW"]
+                ):
                     update_data[param] = 0.0
                 else:
                     update_data[param] = 0
@@ -2480,6 +2895,7 @@ class Simulator(QMainWindow):
             update_data["notes"] = self.current_params.get("notes", "")
         update_data["catheter_profile"] = self.current_params.get("catheter_profile", "RA")
         update_data["ecg_profile"] = self.current_params.get("ecg_profile", "NORMAL")
+        update_data["advanced_monitor_device"] = self.current_params.get("advanced_monitor_device", "swanganz")
         return update_data
 
     def send_updates(self):
@@ -2738,30 +3154,24 @@ class Simulator(QMainWindow):
     def update_all_ui_elements(self):
         """Update all UI elements from current_params, including 0.0 values"""
         scroll_pos = self._get_swan_ganz_scroll_pos()
+        picco_scroll_pos = self._get_picco_scroll_pos()
         self.sync_derived_params()
         for param, value in self.current_params.items():
-            if param in ["Gender", "notes", "catheter_profile", "ecg_profile"]:
+            if param in ["Gender", "notes", "catheter_profile", "ecg_profile", "advanced_monitor_device"]:
                 continue
             text = self._format_param_value(param, value)
-            for prefix in ("vitals_", "swan_ganz_", "patient_"):
+            for prefix in ("vitals_", "swan_ganz_", "picco_", "patient_"):
                 input_field = self.findChild(QLineEdit, f"{prefix}{param}")
                 if input_field:
                     input_field.blockSignals(True)
                     input_field.setText(text)
                     input_field.blockSignals(False)
-            
-            slider = self.findChild(QSlider, f"slider_{param}")
-            if slider and slider.isEnabled():
-                try:
-                    float_value = float(value) if value != "" else 0.0
-                    slider_value = self._value_to_slider(param, float_value) if param in self.SWAN_GANZ_SLIDER_SCALE else int(round(float_value))
-                    slider.blockSignals(True)
-                    slider.setValue(slider_value)
-                    slider.blockSignals(False)
-                except (ValueError, TypeError):
-                    slider.blockSignals(True)
-                    slider.setValue(0)
-                    slider.blockSignals(False)
+
+            try:
+                float_value = float(value) if value != "" else 0.0
+                self._sync_slider_to_param(param, float_value)
+            except (ValueError, TypeError):
+                pass
         
         # Update gender combo
         gender_combo = self.findChild(QComboBox, "gender_combo")
@@ -2796,10 +3206,14 @@ class Simulator(QMainWindow):
 
         if "ecg_profile" not in self.current_params:
             self.current_params["ecg_profile"] = "NORMAL"
+        if "advanced_monitor_device" not in self.current_params:
+            self.current_params["advanced_monitor_device"] = "swanganz"
         self._sync_catheter_button_checks()
         self._sync_ecg_button_checks()
+        self._sync_advanced_monitor_tab_checks()
 
         self._set_swan_ganz_scroll_pos(scroll_pos)
+        self._set_picco_scroll_pos(picco_scroll_pos)
 
     def load_scenarios(self):
         try:
