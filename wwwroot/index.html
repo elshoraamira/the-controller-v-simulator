@@ -30,6 +30,14 @@
             --afterload-color: #ffcc00;
             --lung-color: #3399ff;
             --contractility-color: #00ff66;
+            /* Advanced monitor — Swan-Ganz 4×4 (full view) */
+            --adv-label: 15px;
+            --adv-unit: 10px;
+            --adv-value: 40px;
+            /* PiCCO 4×3 — taller cells, ~4/3 scale vs Swan-Ganz */
+            --adv-picco-label: 18px;
+            --adv-picco-unit: 12px;
+            --adv-picco-value: 48px;
         }
 
         * {
@@ -101,6 +109,7 @@
             grid-row: 1;
             display: flex;
             gap: 5px;
+            flex-shrink: 0;
         }
 
         /* Notes Panel - keep this as is */
@@ -112,6 +121,8 @@
             border-top: 3px solid var(--accent-purple);
             padding: 8px 12px;
             height: 120px;
+            min-height: 120px;
+            flex-shrink: 0;
             overflow: hidden;
         }
 
@@ -314,6 +325,7 @@
         /* UPDATED RIGHT PANEL WITH PiCCO-LIKE CELLS */
         .right-panel {
             width: 250px;
+            min-width: 250px;
             flex-shrink: 0;
             border-left: 3px solid var(--panel-border);
             display: flex;
@@ -390,6 +402,7 @@
         /* Bottom CVP waveform row aligns with CVPm/PAWP (mild divider like canvas bands) */
         .bottom-vitals {
             height: 120px;
+            min-height: 120px;
             flex-shrink: 0;
             display: flex;
             border-top: 1px solid #1a2838;
@@ -535,7 +548,8 @@
             padding: 5px;
         }
 
-        .swan-ganz-cell {
+        .swan-ganz-cell,
+        .picco-cell {
             background-color: #1e1e1e;
             border-radius: 6px;
             display: grid;
@@ -550,20 +564,47 @@
         .swan-ganz-cell .label {
             grid-column: 1;
             grid-row: 1;
-            font-size: 15px;
+            font-size: var(--adv-label);
             line-height: 1.1;
             align-self: start;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .picco-cell .label {
+            grid-column: 1;
+            grid-row: 1;
+            font-size: var(--adv-picco-label);
+            line-height: 1.1;
+            align-self: start;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .swan-ganz-cell .unit {
             grid-column: 2;
             grid-row: 1;
-            font-size: 10px;
+            font-size: var(--adv-unit);
             line-height: 1.1;
             text-align: right;
             align-self: start;
             opacity: 0.9;
             white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .picco-cell .unit {
+            grid-column: 2;
+            grid-row: 1;
+            font-size: var(--adv-picco-unit);
+            line-height: 1.1;
+            text-align: right;
+            align-self: start;
+            opacity: 0.9;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .swan-ganz-cell .value {
@@ -572,7 +613,20 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 40px;
+            font-size: var(--adv-value);
+            line-height: 1;
+            text-align: center;
+            min-height: 0;
+            max-width: 100%;
+        }
+
+        .picco-cell .value {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: var(--adv-picco-value);
             line-height: 1;
             text-align: center;
             min-height: 0;
@@ -601,50 +655,6 @@
             width: 100%;
             height: 100%;
             padding: 5px;
-        }
-
-        .picco-cell {
-            background-color: #1e1e1e;
-            border-radius: 6px;
-            display: grid;
-            grid-template-columns: 1fr auto;
-            grid-template-rows: auto 1fr;
-            padding: 4px 6px;
-            gap: 1px 4px;
-            overflow: hidden;
-            font-weight: bold;
-        }
-
-        .picco-cell .label {
-            grid-column: 1;
-            grid-row: 1;
-            font-size: 15px;
-            line-height: 1.1;
-            align-self: start;
-        }
-
-        .picco-cell .unit {
-            grid-column: 2;
-            grid-row: 1;
-            font-size: 10px;
-            line-height: 1.1;
-            text-align: right;
-            align-self: start;
-            opacity: 0.9;
-            white-space: nowrap;
-        }
-
-        .picco-cell .value {
-            grid-column: 1 / -1;
-            grid-row: 2;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 40px;
-            line-height: 1;
-            text-align: center;
-            min-height: 0;
-            max-width: 100%;
         }
 
         .pc-preload .label, .pc-preload .unit, .pc-preload .value { color: #FFFFFF; }
@@ -851,10 +861,6 @@
             max-width: 100%;
         }
 
-        body.view-ecmo .ecmo-cell.ecmo-hero .value {
-            font-size: clamp(1.8rem, 9cqw, 4rem);
-        }
-
         .ecmo-cell.ec-gas .value {
             font-size: clamp(0.9rem, 6.5cqi, 1.6rem);
         }
@@ -939,6 +945,174 @@
             grid-column: 1;
             grid-row: 1;
             display: flex !important;
+        }
+
+        /*
+         * Dedicated full-screen routes: large viewport-based typography.
+         * vmin tracks the smaller screen dimension so iPad/TV/laptop all scale up.
+         * Full view (/full) keeps the default sizes above — no overrides here.
+         */
+        /*
+         * Dedicated Swan-Ganz (4×4 grid).
+         */
+        body.view-swanganz {
+            --adv-dedicated-label: clamp(26px, 3.4vmin, 52px);
+            --adv-dedicated-unit: clamp(20px, 2.6vmin, 38px);
+            --adv-dedicated-value: clamp(52px, 9vmin, 160px);
+        }
+
+        /*
+         * Dedicated PiCCO (4×3 grid — taller cells, scale ~4/3 vs Swan-Ganz).
+         */
+        body.view-picco {
+            --adv-dedicated-label: clamp(30px, 4.5vmin, 58px);
+            --adv-dedicated-unit: clamp(24px, 3.5vmin, 44px);
+            --adv-dedicated-value: clamp(60px, 12vmin, 185px);
+        }
+
+        body.view-swanganz .swan-ganz-cell .label,
+        body.view-picco .picco-cell .label {
+            font-size: var(--adv-dedicated-label);
+        }
+
+        body.view-swanganz .swan-ganz-cell .unit,
+        body.view-picco .picco-cell .unit {
+            font-size: var(--adv-dedicated-unit);
+        }
+
+        body.view-swanganz .swan-ganz-cell .value,
+        body.view-picco .picco-cell .value {
+            font-size: var(--adv-dedicated-value);
+        }
+
+        body.view-ecmo .ecmo-panel {
+            padding: clamp(6px, 1vmin, 14px);
+        }
+
+        body.view-ecmo .ecmo-gas-title {
+            font-size: clamp(1.1rem, 2.2vmin, 2.4rem);
+        }
+
+        body.view-ecmo .ecmo-cell .label {
+            font-size: clamp(18px, 2.2vmin, 38px);
+        }
+
+        body.view-ecmo .ecmo-cell .unit {
+            font-size: clamp(16px, 1.9vmin, 32px);
+        }
+
+        body.view-ecmo .ecmo-cell .value {
+            font-size: clamp(32px, 5.5vmin, 96px);
+        }
+
+        body.view-ecmo .ecmo-cell.ecmo-hero .value {
+            font-size: clamp(64px, 13vmin, 200px);
+        }
+
+        body.view-ecmo .ecmo-cell.ec-gas .value {
+            font-size: clamp(28px, 4.8vmin, 80px);
+        }
+
+        body.view-ecmo .ecmo-temp-half .label {
+            font-size: clamp(12px, 1.5vmin, 24px);
+        }
+
+        body.view-ecmo .ecmo-temp-half .unit {
+            font-size: clamp(11px, 1.3vmin, 22px);
+        }
+
+        body.view-ecmo .ecmo-temp-value {
+            font-size: clamp(18px, 3.2vmin, 52px) !important;
+        }
+
+        body.view-vitals .right-panel {
+            width: clamp(275px, 28vmin, 410px);
+            min-width: clamp(275px, 28vmin, 410px);
+            max-width: 40vw;
+        }
+
+        body.view-vitals .vital-cell {
+            overflow: hidden;
+        }
+
+        body.view-vitals .vital-cell .label {
+            font-size: clamp(1.05rem, 2vmin, 2rem);
+            left: 10px;
+            max-width: 55%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        body.view-vitals .vital-cell .unit {
+            font-size: clamp(0.9rem, 1.65vmin, 1.55rem);
+            right: 10px;
+            max-width: 42%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        body.view-vitals .vital-cell .value {
+            font-size: clamp(2.4rem, 8vmin, 6.5rem);
+        }
+
+        body.view-vitals .vital-hr .value,
+        body.view-vitals .vital-spo2 .value {
+            font-size: clamp(2.8rem, 9.5vmin, 7.5rem);
+        }
+
+        body.view-vitals .vital-cell .mean-value {
+            font-size: clamp(1.25rem, 4vmin, 2.8rem);
+        }
+
+        /* BP row only — slight trim to prevent overflow on full-screen vitals */
+        body.view-vitals .vital-bp .value {
+            font-size: clamp(2.35rem, 7.75vmin, 6.35rem);
+        }
+
+        body.view-vitals .vital-bp .mean-value {
+            font-size: clamp(1.2rem, 3.85vmin, 2.7rem);
+        }
+
+        body.view-vitals .vital-bp .value-container {
+            gap: 6px;
+        }
+
+        body.view-vitals .side-by-side-item .label {
+            font-size: clamp(0.95rem, 1.8vmin, 1.65rem);
+            max-width: 50%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        body.view-vitals .side-by-side-item .unit {
+            font-size: clamp(0.85rem, 1.5vmin, 1.35rem);
+            max-width: 45%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        body.view-vitals .side-by-side-item .value {
+            font-size: clamp(1.5rem, 5.5vmin, 3.8rem);
+        }
+
+        body.view-vitals .bottom-item .label {
+            font-size: clamp(0.95rem, 1.75vmin, 1.6rem);
+        }
+
+        body.view-vitals .bottom-item .unit {
+            font-size: clamp(0.8rem, 1.45vmin, 1.3rem);
+        }
+
+        body.view-vitals .bottom-item .value {
+            font-size: clamp(2rem, 7vmin, 3.75rem);
+        }
+
+        body.view-vitals .bottom-vitals {
+            height: clamp(110px, 11vmin, 150px);
+            min-height: clamp(110px, 11vmin, 150px);
         }
 
         /* Status bar - keep this as is */
