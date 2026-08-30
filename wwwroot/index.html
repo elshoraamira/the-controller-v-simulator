@@ -656,6 +656,251 @@
         .pc-contract-white .label, .pc-contract-white .unit, .pc-contract-white .value { color: #FFFFFF; }
         .pc-contract-green .label, .pc-contract-green .unit, .pc-contract-green .value { color: #00FF08; }
 
+        /* ECMO Panel */
+        .ecmo-panel {
+            width: 100%;
+            height: 100%;
+            padding: 4px;
+            box-sizing: border-box;
+            container-type: inline-size;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .ecmo-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(72px, 21%);
+            grid-template-rows: minmax(0, 1fr);
+            gap: 4px;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .ecmo-circuit {
+            display: grid;
+            grid-template-rows: minmax(56px, 1.1fr) minmax(52px, 1fr) minmax(52px, 1fr);
+            gap: 4px;
+            min-height: 0;
+            min-width: 0;
+        }
+
+        .ecmo-hero-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 4px;
+            min-height: 0;
+        }
+
+        .ecmo-grid-row {
+            display: grid;
+            gap: 4px;
+            min-height: 0;
+            min-width: 0;
+        }
+
+        .ecmo-grid-row--pressures {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .ecmo-grid-row--labs {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .ecmo-cell--temps {
+            padding: 2px 4px;
+        }
+
+        .ecmo-temp-stack {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            width: 100%;
+        }
+
+        .ecmo-temp-half {
+            flex: 1 1 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 0;
+            padding: 1px 0;
+        }
+
+        .ecmo-temp-divider {
+            height: 2px;
+            background: #1a3a6e;
+            flex-shrink: 0;
+            margin: 0;
+        }
+
+        .ecmo-temp-half .ecmo-cell-top {
+            margin-bottom: 0;
+        }
+
+        .ecmo-temp-half .label {
+            font-size: 0.72rem;
+        }
+
+        .ecmo-temp-half .unit {
+            font-size: 0.62rem;
+        }
+
+        .ecmo-temp-value {
+            font-size: clamp(0.65rem, 3.5cqi, 0.95rem) !important;
+            padding: 0 !important;
+        }
+
+        .ecmo-gas-rail {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background-color: #1a3a6e;
+            border: 2px solid #e8eef5;
+            border-radius: 6px;
+            padding: 4px;
+            min-height: 0;
+            min-width: 0;
+        }
+
+        .ecmo-gas-title {
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #e8eef5;
+            letter-spacing: 0.04em;
+            padding: 2px 0 4px;
+            border-bottom: 1px solid #1a3a6e;
+            line-height: 1.2;
+            flex-shrink: 0;
+        }
+
+        .ecmo-gas-rail .ecmo-cell {
+            flex: 1 1 0;
+        }
+
+        .ecmo-cell {
+            background-color: #b8c9de;
+            border: 2px solid #e8eef5;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 3px 4px;
+            overflow: hidden;
+            font-weight: bold;
+            min-height: 0;
+            min-width: 0;
+        }
+
+        .ecmo-cell-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 2px;
+            min-width: 0;
+            flex-shrink: 0;
+        }
+
+        .ecmo-cell .label {
+            font-size: 1.1rem;
+            line-height: 1.15;
+            color: #1a3a6e;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ecmo-cell .unit {
+            font-size: 1rem;
+            line-height: 1.15;
+            text-align: right;
+            color: #1a3a6e;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .ecmo-cell .value {
+            flex: 1 1 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1.2rem, 6cqi, 2rem);
+            line-height: 1;
+            text-align: center;
+            color: #1a3a6e;
+            min-height: 0;
+            min-width: 0;
+            width: 100%;
+            padding: 1px 2px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .ecmo-cell.ecmo-hero {
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .ecmo-cell.ecmo-hero .value {
+            font-size: clamp(1.25rem, 11cqw, 2.75rem);
+            white-space: nowrap;
+            overflow: hidden;
+            max-width: 100%;
+        }
+
+        body.view-ecmo .ecmo-cell.ecmo-hero .value {
+            font-size: clamp(1.8rem, 9cqw, 4rem);
+        }
+
+        .ecmo-cell.ec-gas .value {
+            font-size: clamp(0.9rem, 6.5cqi, 1.6rem);
+        }
+
+        .ecmo-cell.ec-fio2 {
+            background-color: #32CD32;
+            border: 2px solid #e8eef5;
+        }
+
+        .ecmo-cell.ec-sweep {
+            background-color: #C0C0C0;
+            border: 2px solid #e8eef5;
+        }
+
+        .ecmo-cell .label-vdot {
+            position: relative;
+            display: inline-block;
+        }
+
+        .ecmo-cell .label-vdot::after {
+            content: "\0307";
+            position: absolute;
+            top: -0.35em;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.85em;
+        }
+
+        .ec-art .label, .ec-art .unit, .ec-art .value,
+        .ec-hb .label, .ec-hb .unit, .ec-hb .value,
+        .ec-tpost .label, .ec-tpost .unit, .ec-tpost .value,
+        .ec-tpost .ecmo-temp-value {
+            color: #c62828;
+        }
+
+        .ec-tpre .label, .ec-tpre .unit, .ec-tpre .value,
+        .ec-tpre .ecmo-temp-value {
+            color: #1565c0;
+        }
+
+        @container (max-width: 340px) {
+            .ecmo-gas-title {
+                font-size: 0.85rem;
+            }
+        }
+
         /* Single-panel viewer modes (/vitals, /swanganz, /picco, /ecmo, /imaging) */
         body.view-vitals .top-row-container,
         body.view-vitals .panel-2,
@@ -930,11 +1175,117 @@
                 </div>
                 </div>
             </div>
-            <div class="advanced-monitor-view advanced-monitor-placeholder" data-device="ecmo" hidden>
-                <div class="placeholder-content">
-                    <div class="placeholder-icon">🫀</div>
-                    <div class="placeholder-title">ECMO</div>
-                    <div class="placeholder-text">Coming soon</div>
+            <div class="advanced-monitor-view" data-device="ecmo" hidden>
+                <div class="ecmo-panel">
+                    <div class="ecmo-layout">
+                        <div class="ecmo-circuit">
+                            <div class="ecmo-hero-row">
+                                <div class="ecmo-cell ecmo-hero">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label"><span class="label-vdot">V</span></span>
+                                        <span class="unit">L/min</span>
+                                    </div>
+                                    <span class="value" id="ecmo-flow">4.00</span>
+                                </div>
+                                <div class="ecmo-cell ecmo-hero">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">RPM</span>
+                                        <span class="unit">rpm</span>
+                                    </div>
+                                    <span class="value" id="ecmo-rpm">3000</span>
+                                </div>
+                            </div>
+                            <div class="ecmo-grid-row ecmo-grid-row--pressures">
+                                <div class="ecmo-cell">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">P<sub>ven</sub></span>
+                                        <span class="unit">mmHg</span>
+                                    </div>
+                                    <span class="value" id="ecmo-p-ven">-60</span>
+                                </div>
+                                <div class="ecmo-cell ec-art">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">P<sub>art</sub></span>
+                                        <span class="unit">mmHg</span>
+                                    </div>
+                                    <span class="value" id="ecmo-p-art">180</span>
+                                </div>
+                                <div class="ecmo-cell">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">&Delta;P</span>
+                                        <span class="unit">mmHg</span>
+                                    </div>
+                                    <span class="value" id="ecmo-dp">40</span>
+                                </div>
+                                <div class="ecmo-cell">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">P<sub>int</sub></span>
+                                        <span class="unit">mmHg</span>
+                                    </div>
+                                    <span class="value" id="ecmo-p-int">220</span>
+                                </div>
+                            </div>
+                            <div class="ecmo-grid-row ecmo-grid-row--labs">
+                                <div class="ecmo-cell">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">SvO<sub>2</sub></span>
+                                        <span class="unit">%</span>
+                                    </div>
+                                    <span class="value" id="ecmo-svo2">75</span>
+                                </div>
+                                <div class="ecmo-cell ec-hb">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">Hb</span>
+                                        <span class="unit">g/dL</span>
+                                    </div>
+                                    <span class="value" id="ecmo-hb">12.0</span>
+                                </div>
+                                <div class="ecmo-cell">
+                                    <div class="ecmo-cell-top">
+                                        <span class="label">Hct</span>
+                                        <span class="unit">%</span>
+                                    </div>
+                                    <span class="value" id="ecmo-hct">36</span>
+                                </div>
+                                <div class="ecmo-cell ecmo-cell--temps">
+                                    <div class="ecmo-temp-stack">
+                                        <div class="ecmo-temp-half ec-tpre">
+                                            <div class="ecmo-cell-top">
+                                                <span class="label">T<sub>ven</sub></span>
+                                                <span class="unit">&deg;C</span>
+                                            </div>
+                                            <span class="value ecmo-temp-value" id="ecmo-t-pre">36.5</span>
+                                        </div>
+                                        <div class="ecmo-temp-divider"></div>
+                                        <div class="ecmo-temp-half ec-tpost">
+                                            <div class="ecmo-cell-top">
+                                                <span class="label">T<sub>art</sub></span>
+                                                <span class="unit">&deg;C</span>
+                                            </div>
+                                            <span class="value ecmo-temp-value" id="ecmo-t-post">37.0</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ecmo-gas-rail">
+                            <div class="ecmo-gas-title">Gas Blender</div>
+                            <div class="ecmo-cell ec-gas ec-fio2">
+                                <div class="ecmo-cell-top">
+                                    <span class="label">FiO<sub>2</sub></span>
+                                    <span class="unit">%</span>
+                                </div>
+                                <span class="value" id="ecmo-fio2">60</span>
+                            </div>
+                            <div class="ecmo-cell ec-gas ec-sweep">
+                                <div class="ecmo-cell-top">
+                                    <span class="label"><span class="label-vdot">V</span></span>
+                                    <span class="unit">L/min</span>
+                                </div>
+                                <span class="value" id="ecmo-sweep">2.0</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="advanced-monitor-view" data-device="picco" hidden>
@@ -2169,6 +2520,70 @@
             });
         }
 
+        const ECMO_PARAMS = [
+            'ECMO_FLOW', 'ECMO_RPM',
+            'ECMO_P_VEN', 'ECMO_P_ART', 'ECMO_DP', 'ECMO_P_INT',
+            'ECMO_HB', 'ECMO_SVO2', 'ECMO_HCT', 'ECMO_T_PRE', 'ECMO_T_POST',
+            'ECMO_FIO2', 'ECMO_SWEEP',
+        ];
+
+        const ECMO_VIEWER_IDS = {
+            ECMO_FLOW: 'flow',
+            ECMO_RPM: 'rpm',
+            ECMO_P_VEN: 'p-ven',
+            ECMO_P_ART: 'p-art',
+            ECMO_DP: 'dp',
+            ECMO_P_INT: 'p-int',
+            ECMO_HB: 'hb',
+            ECMO_SVO2: 'svo2',
+            ECMO_HCT: 'hct',
+            ECMO_T_PRE: 't-pre',
+            ECMO_T_POST: 't-post',
+            ECMO_FIO2: 'fio2',
+            ECMO_SWEEP: 'sweep',
+        };
+
+        const ECMO_ONE_DECIMAL_PARAMS = new Set([
+            'ECMO_SWEEP', 'ECMO_HB', 'ECMO_T_PRE', 'ECMO_T_POST',
+        ]);
+
+        const ECMO_TWO_DECIMAL_PARAMS = new Set(['ECMO_FLOW']);
+
+        function highlightECMOCell(element) {
+            if (!element) return;
+            const cell = element.closest('.ecmo-cell, .ecmo-temp-half');
+            if (!cell) return;
+            cell.classList.add('highlight');
+            setTimeout(() => cell.classList.remove('highlight'), 500);
+        }
+
+        function formatECMOValue(param, value) {
+            if (value === null || value === undefined || value === '') return '-----';
+            const numericValue = parseFloat(value);
+            if (Number.isNaN(numericValue)) return '-----';
+            if (ECMO_TWO_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(2);
+            if (ECMO_ONE_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(1);
+            return Math.round(numericValue).toString();
+        }
+
+        function updateECMOParameter(param, value) {
+            const viewerKey = ECMO_VIEWER_IDS[param];
+            if (!viewerKey) return;
+            const element = document.getElementById(`ecmo-${viewerKey}`);
+            if (element) {
+                element.textContent = formatECMOValue(param, value);
+                highlightECMOCell(element);
+            }
+        }
+
+        function updateECMOFromPayload(data) {
+            ECMO_PARAMS.forEach((param) => {
+                if (data[param] !== undefined) {
+                    updateECMOParameter(param, data[param]);
+                }
+            });
+        }
+
         function updateWeight(value) {
             const element = document.getElementById('weight-value');
             // Ensure value is treated as a number and rounded
@@ -2345,6 +2760,7 @@
             });
 
             updatePiCCOFromPayload(data);
+            updateECMOFromPayload(data);
             
             if (data.notes !== undefined) notesElement.value = data.notes;
 
@@ -2383,6 +2799,7 @@
             });
 
             updatePiCCOFromPayload(data);
+            updateECMOFromPayload(data);
             
             if (data.notes) notesElement.value = data.notes;
 

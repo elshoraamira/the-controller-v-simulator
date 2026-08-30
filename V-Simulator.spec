@@ -17,6 +17,7 @@ a = Analysis(
         'flask_socketio',
         'hemodynamics',
         'picco',
+        'ecmo',
     ],
     hookspath=[],
     hooksconfig={},

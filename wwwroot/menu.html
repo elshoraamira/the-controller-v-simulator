@@ -15,6 +15,7 @@
             --vitals: #4caf50;
             --swan: #3a8de0;
             --picco: #08e8de;
+            --ecmo: #c62828;
             --imaging: #ff9800;
         }
 
@@ -96,7 +97,15 @@
         a.view-vitals { border-top-color: var(--vitals); }
         a.view-swan { border-top-color: var(--swan); }
         a.view-picco { border-top-color: var(--picco); }
+        a.view-ecmo { border-top-color: var(--ecmo); }
         a.view-imaging { border-top-color: var(--imaging); }
+
+        @media (min-width: 640px) {
+            .grid {
+                grid-template-columns: repeat(3, minmax(140px, 200px));
+                max-width: 680px;
+            }
+        }
 
         @media (max-width: 480px) {
             .grid {
@@ -115,23 +124,21 @@
     <nav class="grid" aria-label="Viewer screens">
         <a class="view-btn view-full" href="/full">
             Full View
-            <span class="hint">All panels together</span>
         </a>
         <a class="view-btn view-vitals" href="/vitals">
             Vital Signs
-            <span class="hint">Waveforms &amp; numbers</span>
         </a>
         <a class="view-btn view-swan" href="/swanganz">
             Swan-Ganz
-            <span class="hint">Hemodynamics grid</span>
         </a>
         <a class="view-btn view-picco" href="/picco">
             PiCCO
-            <span class="hint">Advanced hemodynamics</span>
+        </a>
+        <a class="view-btn view-ecmo" href="/ecmo">
+            ECMO
         </a>
         <a class="view-btn view-imaging" href="/imaging">
             Imaging
-            <span class="hint">Scenario images</span>
         </a>
     </nav>
 </body>
