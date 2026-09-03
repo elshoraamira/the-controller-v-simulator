@@ -4,6 +4,7 @@ import sys
 import socket
 import threading
 import shutil
+import re
 import requests
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QVBoxLayout, QWidget, 
                             QLabel, QLineEdit, QPushButton, QComboBox, 
@@ -12,7 +13,7 @@ from PyQt5.QtWidgets import (QApplication, QMainWindow, QVBoxLayout, QWidget,
                             QFileDialog, QSizePolicy, QStackedWidget)
 from PyQt5.QtGui import QDoubleValidator, QPixmap, QFont
 from PyQt5.QtCore import Qt, QTimer
-from flask import Flask, send_from_directory, send_file, redirect
+from flask import Flask, send_from_directory, send_file, redirect, request, make_response
 from flask_socketio import SocketIO
 import webbrowser
 
@@ -26,15 +27,18 @@ from ecmo import (
     ECMO_PARAM_RANGES,
     ECMO_SLIDER_SCALE,
     ECMO_DECIMAL_PARAMS,
+    ECMO_STEP_PARAMS,
     ECMO_FLOAT_PARAMS,
     ECMO_FIELD_COLORS,
     ECMO_CONTROLLER_COLORS,
     ECMO_READ_ONLY_PARAMS,
     ECMO_TWO_DECIMAL_PARAMS,
     calculate_ecmo_dp,
+    calculate_ecmo_hct,
 )
 
 VIEWER_PANEL_PATHS = ("vitals", "swanganz", "picco", "ecmo", "imaging")
+VIEWER_MODES = frozenset(("full", *VIEWER_PANEL_PATHS))
 ADVANCED_MONITOR_DEVICES = ("swanganz", "ecmo", "picco")
 ADVANCED_MONITOR_DEVICE_INDEX = {"swanganz": 0, "ecmo": 1, "picco": 2}
 
@@ -164,8 +168,68 @@ def get_scenario_images_directory():
     os.makedirs(images_dir, exist_ok=True)
     return images_dir
 
-def _serve_viewer_page():
-    return send_from_directory(resource_path('wwwroot'), 'index.html')
+def _no_cache_html_response(html):
+    resp = make_response(html)
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    resp.headers['Pragma'] = 'no-cache'
+    return resp
+
+
+def _inject_advanced_monitor_visibility(html, active_device):
+    """Ensure the correct Swan-Ganz / ECMO / PiCCO block is visible in served HTML."""
+    for device in ADVANCED_MONITOR_DEVICES:
+        visible_open = f'<div class="advanced-monitor-view" data-device="{device}">'
+        hidden_open = f'<div class="advanced-monitor-view" data-device="{device}" hidden>'
+        if device == active_device:
+            html = html.replace(hidden_open, visible_open)
+        else:
+            html = html.replace(visible_open, hidden_open)
+    return html
+
+
+def _serve_viewer_page(view_mode='full'):
+    """Serve index.html with the active view mode baked in (works before JS runs)."""
+    view_mode = (view_mode or 'full').strip('/').lower()
+    if view_mode not in VIEWER_MODES:
+        view_mode = 'full'
+
+    index_path = os.path.join(resource_path('wwwroot'), 'index.html')
+    with open(index_path, encoding='utf-8') as f:
+        html = f.read()
+
+    meta_tag = f'<meta name="view-mode" content="{view_mode}">'
+    if 'name="view-mode"' in html:
+        html = re.sub(
+            r'<meta name="view-mode" content="[^"]*">',
+            meta_tag,
+            html,
+            count=1,
+        )
+    else:
+        html = html.replace(
+            '<meta name="viewport"',
+            meta_tag + '\n    <meta name="viewport"',
+            1,
+        )
+
+    body_open = '<body ondblclick="toggleFullScreen()">'
+    if view_mode == 'full':
+        html = html.replace(
+            body_open,
+            '<body class="view-full" ondblclick="toggleFullScreen()">',
+            1,
+        )
+    elif view_mode != 'full':
+        html = html.replace(
+            body_open,
+            f'<body class="view-{view_mode}" ondblclick="toggleFullScreen()">',
+            1,
+        )
+
+    if view_mode in ADVANCED_MONITOR_DEVICES:
+        html = _inject_advanced_monitor_visibility(html, view_mode)
+
+    return _no_cache_html_response(html)
 
 
 @app.route('/')
@@ -175,7 +239,9 @@ def serve_root():
 
 @app.route('/menu')
 def serve_viewer_menu():
-    return send_from_directory(resource_path('wwwroot'), 'menu.html')
+    menu_path = os.path.join(resource_path('wwwroot'), 'menu.html')
+    with open(menu_path, encoding='utf-8') as f:
+        return _no_cache_html_response(f.read())
 
 
 @app.route('/full')
@@ -185,7 +251,8 @@ def serve_viewer_menu():
 @app.route('/ecmo')
 @app.route('/imaging')
 def serve_viewer_panel():
-    return _serve_viewer_page()
+    segment = (request.path or '/full').strip('/').lower() or 'full'
+    return _serve_viewer_page(segment)
 
 
 @app.route('/scenario_images/<filename>')
@@ -405,6 +472,7 @@ class Simulator(QMainWindow):
         "SVV": 0,
         "ELWI": 0,
         "GEF": 0,
+        "ECMO_SWEEP": 0,
     }
     PARAM_ALLOWED_MAX_OVERRIDES = {
         "HR": 180,
@@ -431,6 +499,7 @@ class Simulator(QMainWindow):
         "ELWI": 15,
         "GEF": 100,
         "CPI": 90,
+        "ECMO_SWEEP": 8,
     }
     SCENARIO_RANGE_INTEGER_PARAMS = {
         "HR", "SpO2", # "ScvO2",
@@ -600,6 +669,8 @@ class Simulator(QMainWindow):
         return str(int(round(float(value))))
 
     def _param_arrow_step(self, param):
+        if param in ECMO_STEP_PARAMS:
+            return ECMO_STEP_PARAMS[param]
         if param in self.SWAN_GANZ_TWO_DECIMAL_PARAMS:
             return 0.01
         if param in ECMO_TWO_DECIMAL_PARAMS:
@@ -2210,8 +2281,8 @@ class Simulator(QMainWindow):
                     slider.setRange(int(round(min_val)), int(round(max_val)))
                     slider.setValue(slider_value)
 
-            slider.setSingleStep(1)
-            slider.setPageStep(5)
+            slider.setSingleStep(int(ECMO_STEP_PARAMS.get(param, 1)))
+            slider.setPageStep(max(5, int(ECMO_STEP_PARAMS.get(param, 1)) * 5))
             slider.setObjectName(f"slider_ecmo_{param}")
             slider.setCursor(Qt.PointingHandCursor)
             slider.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -2682,10 +2753,18 @@ class Simulator(QMainWindow):
             self.set_param_input_text("ECMO_P_INT", p_int)
             self._sync_slider_to_param("ECMO_P_INT", p_int)
         dp = calculate_ecmo_dp(self.current_params)
-        if dp is None:
+        if dp is not None:
+            self.current_params["ECMO_DP"] = dp
+            self.set_param_input_text("ECMO_DP", dp)
+
+    def sync_ecmo_hct_from_hb(self):
+        hct = calculate_ecmo_hct(self.current_params)
+        if hct is None:
             return
-        self.current_params["ECMO_DP"] = dp
-        self.set_param_input_text("ECMO_DP", dp)
+        hct = self._clamp_param_value("ECMO_HCT", hct)
+        self.current_params["ECMO_HCT"] = hct
+        self.set_param_input_text("ECMO_HCT", hct)
+        self._sync_slider_to_param("ECMO_HCT", hct)
 
     def set_param_input_text(self, param, value):
         text = self._format_param_value(param, value)
@@ -2766,6 +2845,8 @@ class Simulator(QMainWindow):
 
             if param in ("ECMO_P_INT", "ECMO_P_ART"):
                 self.sync_ecmo_derived_params()
+            elif param == "ECMO_HB":
+                self.sync_ecmo_hct_from_hb()
 
         except Exception as e:
             print(f"Error updating from slider: {str(e)}")
@@ -2855,6 +2936,10 @@ class Simulator(QMainWindow):
             num_value = max(1.0, min(num_value, 4.0))
         if param in {"BP_S", "BP_D", "PAP_S", "PAP_D", "ECMO_P_INT", "ECMO_P_ART"}:
             num_value = self._apply_pressure_constraints(param, num_value)
+        step = ECMO_STEP_PARAMS.get(param)
+        if step:
+            num_value = round(num_value / step) * step
+            num_value = max(min_val, min(num_value, max_val))
         return num_value
 
     def _sync_slider_to_param(self, param, num_value):
@@ -2927,6 +3012,8 @@ class Simulator(QMainWindow):
 
         if param in ("ECMO_P_INT", "ECMO_P_ART"):
             self.sync_ecmo_derived_params()
+        elif param == "ECMO_HB":
+            self.sync_ecmo_hct_from_hb()
 
     def track_parameter_change(self, param, value):
         try:

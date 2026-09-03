@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="view-mode" content="full">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>V-Simulator</title>
     <script src="/vendor/socket.io.min.js"></script>
     <style>
         :root {
+            --status-bar-h: 18px;
+            --app-height: 100dvh;
             --bg-color: #0a1a2a;
             --panel-bg: #0f253a;
             --panel-border: #1a3a5a;
@@ -44,15 +47,22 @@
             box-sizing: border-box;
         }
 
+        html {
+            height: 100%;
+        }
+
         body {
             margin: 0;
             padding: 0;
             background-color: var(--bg-color);
             color: var(--text-primary);
             font-family: 'Calibri', Arial, sans-serif;
-            height: 100vh;
+            height: var(--app-height);
+            min-height: var(--app-height);
+            max-height: var(--app-height);
             overflow: hidden;
             display: flex;
+            flex-direction: column;
         }
 
         /* Sidebar - keep this as is */
@@ -96,12 +106,15 @@
 
         /* Main Content */
         .main-content {
-            flex: 1;
+            flex: 1 1 auto;
+            min-height: 0;
+            min-width: 0;
             display: grid;
             grid-template-columns: 2fr 1fr;
-            grid-template-rows: auto 1fr 1fr;
+            grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
             gap: 5px;
             padding: 5px;
+            overflow: hidden;
         }
 
         .top-row-container {
@@ -221,6 +234,7 @@
             flex-direction: column;
             position: relative;
             overflow: hidden;
+            min-height: 0;
         }
 
         /* Specific panel sizing - keep this as is */
@@ -228,6 +242,7 @@
             grid-column: 1;
             grid-row: 2 / span 2;
             border-top: 3px solid var(--accent-green);
+            min-height: 0;
         }
         
         .panel-2 {
@@ -237,12 +252,14 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
+            min-height: 0;
         }
         
         .panel-3 {
             grid-column: 2;
             grid-row: 3;
             border-top: 3px solid var(--accent-orange);
+            min-height: 0;
         }
 
         /* Imaging Panel Styles */
@@ -559,6 +576,9 @@
             gap: 1px 4px;
             overflow: hidden;
             font-weight: bold;
+            container-type: size;
+            min-height: 0;
+            min-width: 0;
         }
 
         .swan-ganz-cell .label {
@@ -666,22 +686,294 @@
         .pc-contract-white .label, .pc-contract-white .unit, .pc-contract-white .value { color: #FFFFFF; }
         .pc-contract-green .label, .pc-contract-green .unit, .pc-contract-green .value { color: #00FF08; }
 
+        /*
+         * Full view (/full): desktop keeps original advanced-monitor typography.
+         * Touch devices (iPad) get container-scaled cells so nothing overflows.
+         */
+        body.view-full .panel-2 .swan-ganz-panel,
+        body.view-full .panel-2 .picco-panel {
+            min-height: 0;
+        }
+
+        /* Desktop / mouse: lock original sizes (overrides any leaked compact rules) */
+        @media (hover: hover) and (pointer: fine) {
+            body.view-full .panel-2 .swan-ganz-cell .label {
+                font-size: var(--adv-label);
+            }
+
+            body.view-full .panel-2 .picco-cell .label {
+                font-size: var(--adv-picco-label);
+            }
+
+            body.view-full .panel-2 .swan-ganz-cell .unit {
+                font-size: var(--adv-unit);
+            }
+
+            body.view-full .panel-2 .picco-cell .unit {
+                font-size: var(--adv-picco-unit);
+            }
+
+            body.view-full .panel-2 .swan-ganz-cell .value {
+                font-size: var(--adv-value);
+            }
+
+            body.view-full .panel-2 .picco-cell .value {
+                font-size: var(--adv-picco-value);
+            }
+
+            body.view-full .panel-2 .ecmo-gas-title {
+                font-size: 1.2rem;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .label {
+                font-size: 1.2rem;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .unit {
+                font-size: 1rem;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .value {
+                font-size: clamp(2.75rem, 44cqi, 4rem);
+            }
+
+            body.view-full .panel-2 .ecmo-cell.ecmo-hero .value {
+                font-size: clamp(4.25rem, 33cqw, 5.5rem);
+            }
+
+            body.view-full .panel-2 .gas-big-value {
+                font-size: clamp(1.75rem, 12cqw, 3.25rem);
+            }
+
+            body.view-full .panel-2 .gas-label {
+                font-size: clamp(1.1rem, 7.5cqw, 1.6rem);
+            }
+
+            body.view-full .panel-2 .gas-value-unit {
+                font-size: clamp(1rem, 6.5cqw, 1.25rem);
+            }
+
+            body.view-full .panel-2 .fio2-ring-inner {
+                width: 72%;
+                height: 72%;
+                font-size: clamp(1.2rem, 10cqw, 2.1rem);
+                gap: 0.12em;
+            }
+
+            body.view-full .panel-2 .fio2-ring-inner .gas-big-value {
+                font-size: 1em;
+            }
+
+            body.view-full .panel-2 .fio2-ring-inner .gas-value-unit {
+                font-size: 0.72em;
+            }
+
+            body.view-full .panel-2 .flow-value-block .gas-big-value {
+                font-size: clamp(1.85rem, 15cqw, 3.1rem);
+            }
+
+            body.view-full .panel-2 .flow-value-block .gas-value-unit {
+                font-size: clamp(0.85rem, 5.5cqw, 1.15rem);
+            }
+
+            body.view-full .panel-2 .fio2-ring {
+                --fio2-ring-size: min(96cqmin, 180px);
+            }
+
+            body.view-full .panel-2 .flow-vertical-body {
+                gap: 3px;
+            }
+
+            body.view-full .panel-2 .gas-vscale {
+                width: clamp(22px, 18cqw, 32px);
+            }
+
+            body.view-full .panel-2 .gas-vscale-track {
+                width: clamp(9px, 8cqw, 13px);
+            }
+
+            body.view-full .panel-2 .ecmo-temp-half {
+                justify-content: flex-start;
+                padding: 0;
+                overflow: hidden;
+                gap: 0;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .label,
+            body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .unit {
+                font-size: 0.68rem;
+                line-height: 1;
+            }
+
+            body.view-full .panel-2 .ecmo-temp-value {
+                font-size: min(1.15rem, 48cqh, 36cqw) !important;
+                line-height: 1;
+                overflow: hidden;
+            }
+        }
+
+        /* iPad / touch: scale to fit the smaller panel-2 cell */
+        @media (hover: none) and (pointer: coarse) {
+            body.view-full .panel-2 {
+                container-type: size;
+                container-name: full-adv-panel;
+            }
+
+            body.view-full .panel-2 .swan-ganz-panel,
+            body.view-full .panel-2 .picco-panel {
+                gap: 3px;
+                padding: 3px;
+            }
+
+            body.view-full .panel-2 .swan-ganz-cell .label {
+                font-size: min(var(--adv-label), 20cqh, 28cqw);
+            }
+
+            body.view-full .panel-2 .picco-cell .label {
+                font-size: min(var(--adv-picco-label), 20cqh, 28cqw);
+            }
+
+            body.view-full .panel-2 .swan-ganz-cell .unit {
+                font-size: min(var(--adv-unit), 16cqh, 22cqw);
+            }
+
+            body.view-full .panel-2 .picco-cell .unit {
+                font-size: min(var(--adv-picco-unit), 16cqh, 22cqw);
+            }
+
+            body.view-full .panel-2 .swan-ganz-cell .value {
+                font-size: min(var(--adv-value), 40cqh, 24cqw);
+                max-height: 100%;
+                overflow: hidden;
+            }
+
+            body.view-full .panel-2 .picco-cell .value {
+                font-size: min(var(--adv-picco-value), 42cqh, 24cqw);
+                max-height: 100%;
+                overflow: hidden;
+            }
+
+            body.view-full .panel-2 .ecmo-panel {
+                padding: 2px;
+            }
+
+            body.view-full .panel-2 .ecmo-circuit {
+                grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+            }
+
+            body.view-full .panel-2 .ecmo-gas-title {
+                font-size: min(1.2rem, 12cqh, 8cqw);
+                padding: 8px 12px 6px;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .label {
+                font-size: min(1.2rem, 18cqh, 24cqw);
+            }
+
+            body.view-full .panel-2 .ecmo-cell .unit {
+                font-size: min(1rem, 15cqh, 20cqw);
+            }
+
+            body.view-full .panel-2 .ecmo-cell .value {
+                font-size: min(2.85rem, 42cqh, 28cqw);
+            }
+
+            body.view-full .panel-2 .ecmo-cell.ecmo-hero .value {
+                font-size: min(4.25rem, 62cqh, 36cqw);
+            }
+
+            body.view-full .panel-2 .gas-big-value {
+                font-size: min(1.75rem, 28cqh, 18cqw);
+            }
+
+            body.view-full .panel-2 .gas-label {
+                font-size: min(1.1rem, 17cqh, 22cqw);
+            }
+
+            body.view-full .panel-2 .gas-value-unit {
+                font-size: min(1rem, 15cqh, 20cqw);
+            }
+
+            body.view-full .panel-2 .fio2-ring-inner {
+                width: 72%;
+                height: 72%;
+                font-size: clamp(1.15rem, 10cqw, 2rem);
+                gap: 0.12em;
+            }
+
+            body.view-full .panel-2 .fio2-ring-inner .gas-big-value {
+                font-size: 1em;
+            }
+
+            body.view-full .panel-2 .fio2-ring-inner .gas-value-unit {
+                font-size: 0.72em;
+            }
+
+            body.view-full .panel-2 .flow-value-block .gas-big-value {
+                font-size: min(1.85rem, 34cqh, 24cqw);
+            }
+
+            body.view-full .panel-2 .flow-value-block .gas-value-unit {
+                font-size: min(0.85rem, 16cqh, 11cqw);
+            }
+
+            body.view-full .panel-2 .fio2-ring {
+                --fio2-ring-size: min(94cqmin, 160px);
+            }
+
+            body.view-full .panel-2 .flow-vertical-body {
+                gap: 3px;
+            }
+
+            body.view-full .panel-2 .gas-vscale {
+                width: clamp(20px, 18cqw, 28px);
+            }
+
+            body.view-full .panel-2 .gas-vscale-track {
+                width: clamp(8px, 8cqw, 12px);
+            }
+
+            body.view-full .panel-2 .gas-scale-limit {
+                font-size: min(0.7rem, 12cqh, 10cqw);
+            }
+
+            body.view-full .panel-2 .ecmo-temp-half {
+                justify-content: flex-start;
+                padding: 0;
+                overflow: hidden;
+                gap: 0;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .label,
+            body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .unit {
+                font-size: min(0.68rem, 22cqh, 18cqw);
+                line-height: 1;
+            }
+
+            body.view-full .panel-2 .ecmo-temp-value {
+                font-size: min(1.15rem, 48cqh, 36cqw) !important;
+                line-height: 1;
+                overflow: hidden;
+            }
+        }
+
         /* ECMO Panel */
         .ecmo-panel {
             width: 100%;
             height: 100%;
-            padding: 4px;
+            padding: 2px;
             box-sizing: border-box;
             container-type: inline-size;
+            container-name: ecmo-panel;
             min-height: 0;
             overflow: hidden;
         }
 
         .ecmo-layout {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(72px, 21%);
+            grid-template-columns: minmax(0, 1fr) minmax(110px, 22%);
             grid-template-rows: minmax(0, 1fr);
-            gap: 4px;
+            gap: 2px;
             width: 100%;
             height: 100%;
             min-height: 0;
@@ -735,7 +1027,10 @@
             flex-direction: column;
             justify-content: center;
             min-height: 0;
+            min-width: 0;
             padding: 1px 0;
+            overflow: hidden;
+            container-type: size;
         }
 
         .ecmo-temp-divider {
@@ -758,36 +1053,414 @@
         }
 
         .ecmo-temp-value {
-            font-size: clamp(0.65rem, 3.5cqi, 0.95rem) !important;
+            font-size: clamp(0.9rem, 5.5cqi, 1.45rem) !important;
             padding: 0 !important;
         }
 
+        /* =========================================================
+           GAS BLENDER
+           ========================================================= */
         .ecmo-gas-rail {
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            background-color: #1a3a6e;
-            border: 2px solid #e8eef5;
-            border-radius: 6px;
+            gap: 5px;
             padding: 4px;
             min-height: 0;
             min-width: 0;
+            border-radius: 6px;
+            background: #30204a;
+            border: 1px solid #d8c7ef;
+            container-type: size;
+            overflow: hidden;
         }
 
         .ecmo-gas-title {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            min-height: 2.4em;
+            padding: 10px 12px 8px;
+            color: #ffffff;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            flex-shrink: 0;
+            border-bottom: 1px solid #715394;
             text-align: center;
-            font-size: 1.2rem;
-            font-weight: bold;
-            color: #e8eef5;
-            letter-spacing: 0.04em;
-            padding: 2px 0 4px;
-            border-bottom: 1px solid #1a3a6e;
+        }
+
+        .ecmo-gas-title > span:first-child {
+            flex: 1;
+            text-align: center;
             line-height: 1.2;
+        }
+
+        .gas-system {
+            position: relative;
+            flex: 1 1 0;
+            min-height: 0;
+            background: #241936;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .gas-cylinder {
+            position: absolute;
+            top: 10%;
+            width: 25%;
+            height: 36%;
+        }
+
+        .oxygen-cylinder {
+            left: 12%;
+        }
+
+        .air-cylinder {
+            right: 12%;
+        }
+
+        .cylinder-body {
+            position: absolute;
+            bottom: 0;
+            left: 8%;
+            right: 8%;
+            height: 75%;
+            border-radius: 7px 7px 10px 10px;
+            border: 2px solid #d9e2ec;
+            background: linear-gradient(90deg, #b9c7d5, #f3f6f8 45%, #aab9c8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow:
+                inset 3px 0 5px rgba(255, 255, 255, 0.45),
+                inset -3px 0 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .oxygen-cylinder .cylinder-body {
+            border-color: #65a9e8;
+        }
+
+        .air-cylinder .cylinder-body {
+            border-color: #9a9a9a;
+        }
+
+        .gas-cylinder-label {
+            font-size: clamp(0.55rem, 4cqw, 1rem);
+            font-weight: 800;
+            color: #26384c;
+        }
+
+        .cylinder-cap {
+            position: absolute;
+            top: 0;
+            left: 27%;
+            right: 27%;
+            height: 18%;
+            border-radius: 5px 5px 2px 2px;
+            background: #9eacba;
+            border: 2px solid #dce3e9;
+            z-index: 2;
+        }
+
+        .gas-valve {
+            position: absolute;
+            top: -5%;
+            left: 43%;
+            width: 14%;
+            height: 12%;
+            border-radius: 3px;
+            background: #d7dce1;
+            border: 1px solid #8b949d;
+            z-index: 3;
+        }
+
+        .gas-pipe {
+            position: absolute;
+            top: 52%;
+            height: 3px;
+            z-index: 1;
+            transform-origin: left center;
+        }
+
+        .oxygen-pipe {
+            left: 88%;
+            width: 45%;
+            background: #3d9cff;
+            transform: rotate(12deg);
+        }
+
+        .air-pipe {
+            right: 88%;
+            width: 45%;
+            background: #b7b7b7;
+            transform: rotate(-12deg);
+            transform-origin: right center;
+        }
+
+        .mixing-chamber {
+            position: absolute;
+            left: 50%;
+            top: 39%;
+            transform: translate(-50%, -50%);
+            width: 25%;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #f0f0f0, #8b8b8b 55%, #4b4b4b);
+            border: 2px solid #e0e0e0;
+            box-shadow:
+                0 0 0 3px #45345c,
+                0 2px 7px rgba(0, 0, 0, 0.5);
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mixing-chamber-inner {
+            width: 65%;
+            height: 65%;
+            border-radius: 50%;
+            background: #33283f;
+            color: #d9c7ec;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(0.4rem, 3cqw, 0.7rem);
+            font-weight: 700;
+        }
+
+        .gas-output {
+            position: absolute;
+            left: 50%;
+            top: 57%;
+            width: 4px;
+            height: 25%;
+            transform: translateX(-50%);
+            background: #7ac4ff;
+            box-shadow: 0 0 5px rgba(75, 170, 255, 0.7);
+        }
+
+        .gas-output-line {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #8bd0ff, #3d9cff);
+        }
+
+        .gas-flow-arrow {
+            position: absolute;
+            bottom: -15px;
+            left: 50%;
+            transform: translateX(-50%) rotate(90deg);
+            color: #75c4ff;
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+
+        .gas-control {
+            position: relative;
+            flex: 1 1 0;
+            min-height: 0;
+            padding: 5px 7px;
+            border-radius: 6px;
+            background: #eeeaf5;
+            border: 1px solid #d5c9e2;
+            color: #30204a;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .fio2-control {
+            background: #e9f7e9;
+            border-color: #83d889;
+        }
+
+        .fio2-control .gas-label,
+        .fio2-control .gas-big-value,
+        .fio2-control .gas-value-unit {
+            color: #158c24;
+        }
+
+        .flow-control {
+            background: #f1eaf8;
+            border-color: #b99bd4;
+        }
+
+        .flow-control .gas-label,
+        .flow-control .gas-big-value,
+        .flow-control .gas-value-unit {
+            color: #63378b;
+        }
+
+        .gas-control-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            font-weight: 700;
+            line-height: 1;
             flex-shrink: 0;
         }
 
-        .ecmo-gas-rail .ecmo-cell {
+        .gas-label {
+            font-size: clamp(1.05rem, 7cqw, 1.55rem);
+            font-weight: 800;
+        }
+
+        .gas-value-unit {
+            font-size: clamp(0.95rem, 6cqw, 1.2rem);
+            font-weight: 800;
+        }
+
+        .gas-scale-limit {
+            font-size: clamp(0.65rem, 4cqw, 0.9rem);
+            font-weight: 800;
+            line-height: 1;
+            flex-shrink: 0;
+            text-align: center;
+        }
+
+        .gas-big-value {
+            font-size: clamp(1.5rem, 10cqw, 3rem);
+            line-height: 1;
+            font-weight: 700;
+        }
+
+        /* FiO2 circular scale */
+        .fio2-ring-display {
             flex: 1 1 0;
+            min-height: 0;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 0;
+            container-type: size;
+        }
+
+        .fio2-ring {
+            --fio2-ring-size: min(96cqmin, 180px);
+            width: var(--fio2-ring-size);
+            height: var(--fio2-ring-size);
+            aspect-ratio: 1 / 1;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: conic-gradient(#28ad37 0deg, #28ad37 177deg, #cfd8cf 177deg, #cfd8cf 360deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s ease;
+        }
+
+        .fio2-ring-inner {
+            width: 72%;
+            height: 72%;
+            aspect-ratio: 1 / 1;
+            border-radius: 50%;
+            background: #e9f7e9;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 0.12em;
+            flex-shrink: 0;
+            white-space: nowrap;
+            font-size: clamp(1.2rem, 10cqw, 2.2rem);
+        }
+
+        .fio2-ring-inner .gas-big-value {
+            font-size: 1em;
+            font-weight: 800;
+            color: #158c24;
+            line-height: 1;
+        }
+
+        .fio2-ring-inner .gas-value-unit {
+            font-size: 0.72em;
+            font-weight: 800;
+            color: #158c24;
+            line-height: 1;
+        }
+
+        /* Flow vertical scale */
+        .flow-vertical-body {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            gap: clamp(2px, 1.5cqw, 5px);
+            padding: 2px 0;
+        }
+
+        .flow-value-block {
+            flex: 0 1 auto;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding-right: 2px;
+        }
+
+        .flow-value-block .gas-big-value {
+            font-size: clamp(2rem, 16cqw, 3.4rem);
+            font-weight: 800;
+            color: #63378b;
+        }
+
+        .flow-value-block .gas-value-unit {
+            font-size: clamp(0.85rem, 5.5cqw, 1.15rem);
+            font-weight: 800;
+            color: #63378b;
+        }
+
+        .gas-vscale {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100%;
+            min-height: 0;
+            gap: 3px;
+            flex: 0 0 auto;
+            width: clamp(22px, 18cqw, 34px);
+        }
+
+        .gas-vscale-track {
+            position: relative;
+            flex: 1 1 0;
+            width: clamp(9px, 8cqw, 14px);
+            min-height: 24px;
+            background: #d9cde2;
+            border-radius: 5px;
+            overflow: visible;
+        }
+
+        .gas-vscale-fill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 13.333%;
+            background: #75439d;
+            border-radius: 5px;
+            transition: height 0.3s ease;
+        }
+
+        .gas-vscale-marker {
+            position: absolute;
+            left: 50%;
+            bottom: 13.333%;
+            width: clamp(9px, 8cqw, 12px);
+            height: clamp(9px, 8cqw, 12px);
+            transform: translate(-50%, 50%);
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #63378b;
+            transition: bottom 0.3s ease;
+            z-index: 1;
         }
 
         .ecmo-cell {
@@ -802,6 +1475,7 @@
             font-weight: bold;
             min-height: 0;
             min-width: 0;
+            container-type: size;
         }
 
         .ecmo-cell-top {
@@ -837,7 +1511,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: clamp(1.2rem, 6cqi, 2rem);
+            font-size: clamp(1.6rem, 8.5cqi, 2.7rem);
             line-height: 1;
             text-align: center;
             color: #1a3a6e;
@@ -855,24 +1529,10 @@
         }
 
         .ecmo-cell.ecmo-hero .value {
-            font-size: clamp(1.25rem, 11cqw, 2.75rem);
+            font-size: clamp(1.7rem, 14cqw, 3.6rem);
             white-space: nowrap;
             overflow: hidden;
             max-width: 100%;
-        }
-
-        .ecmo-cell.ec-gas .value {
-            font-size: clamp(0.9rem, 6.5cqi, 1.6rem);
-        }
-
-        .ecmo-cell.ec-fio2 {
-            background-color: #32CD32;
-            border: 2px solid #e8eef5;
-        }
-
-        .ecmo-cell.ec-sweep {
-            background-color: #C0C0C0;
-            border: 2px solid #e8eef5;
         }
 
         .ecmo-cell .label-vdot {
@@ -901,9 +1561,52 @@
             color: #1565c0;
         }
 
-        @container (max-width: 340px) {
+        @container ecmo-panel (max-width: 340px) {
             .ecmo-gas-title {
                 font-size: 0.85rem;
+            }
+
+            .gas-big-value {
+                font-size: clamp(1.25rem, 10cqw, 2rem);
+            }
+
+            .fio2-ring {
+                --fio2-ring-size: min(94cqmin, 150px);
+            }
+
+            .fio2-ring-inner {
+                width: 72%;
+                height: 72%;
+                font-size: clamp(1.15rem, 10cqw, 1.9rem);
+                gap: 0.12em;
+            }
+
+            .fio2-ring-inner .gas-big-value {
+                font-size: 1em;
+            }
+
+            .fio2-ring-inner .gas-value-unit {
+                font-size: 0.72em;
+            }
+
+            .flow-value-block .gas-big-value {
+                font-size: clamp(1.2rem, 11cqw, 1.9rem);
+            }
+
+            .flow-value-block .gas-value-unit {
+                font-size: clamp(0.7rem, 4.5cqw, 0.9rem);
+            }
+
+            .gas-vscale {
+                width: clamp(18px, 16cqw, 26px);
+            }
+
+            .gas-vscale-track {
+                width: clamp(7px, 7cqw, 11px);
+            }
+
+            .gas-scale-limit {
+                font-size: clamp(0.65rem, 4cqw, 0.85rem);
             }
         }
 
@@ -932,9 +1635,8 @@
         body.view-ecmo .main-content,
         body.view-imaging .main-content {
             grid-template-columns: 1fr;
-            grid-template-rows: 1fr;
+            grid-template-rows: minmax(0, 1fr);
             width: 100%;
-            height: calc(100vh - 18px);
         }
 
         body.view-vitals .panel-1,
@@ -945,6 +1647,17 @@
             grid-column: 1;
             grid-row: 1;
             display: flex !important;
+            min-height: 0;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body.view-swanganz .advanced-monitor-view,
+        body.view-picco .advanced-monitor-view,
+        body.view-ecmo .advanced-monitor-view {
+            min-height: 0;
+            height: 100%;
+            overflow: hidden;
         }
 
         /*
@@ -956,79 +1669,157 @@
          * Dedicated Swan-Ganz (4×4 grid).
          */
         body.view-swanganz {
-            --adv-dedicated-label: clamp(26px, 3.4vmin, 52px);
-            --adv-dedicated-unit: clamp(20px, 2.6vmin, 38px);
-            --adv-dedicated-value: clamp(52px, 9vmin, 160px);
+            --adv-dedicated-label: clamp(14px, 3.4vmin, 40px);
+            --adv-dedicated-unit: clamp(11px, 2.6vmin, 30px);
+            --adv-dedicated-value: clamp(22px, 9vmin, 120px);
         }
 
         /*
          * Dedicated PiCCO (4×3 grid — taller cells, scale ~4/3 vs Swan-Ganz).
          */
         body.view-picco {
-            --adv-dedicated-label: clamp(30px, 4.5vmin, 58px);
-            --adv-dedicated-unit: clamp(24px, 3.5vmin, 44px);
-            --adv-dedicated-value: clamp(60px, 12vmin, 185px);
+            --adv-dedicated-label: clamp(16px, 4.5vmin, 44px);
+            --adv-dedicated-unit: clamp(13px, 3.5vmin, 34px);
+            --adv-dedicated-value: clamp(26px, 12vmin, 140px);
         }
 
         body.view-swanganz .swan-ganz-cell .label,
         body.view-picco .picco-cell .label {
-            font-size: var(--adv-dedicated-label);
+            font-size: min(var(--adv-dedicated-label), 22cqh, 30cqw);
         }
 
         body.view-swanganz .swan-ganz-cell .unit,
         body.view-picco .picco-cell .unit {
-            font-size: var(--adv-dedicated-unit);
+            font-size: min(var(--adv-dedicated-unit), 18cqh, 24cqw);
         }
 
         body.view-swanganz .swan-ganz-cell .value,
         body.view-picco .picco-cell .value {
-            font-size: var(--adv-dedicated-value);
+            font-size: min(var(--adv-dedicated-value), 42cqh, 24cqw);
         }
 
         body.view-ecmo .ecmo-panel {
-            padding: clamp(6px, 1vmin, 14px);
+            padding: 2px;
+        }
+
+        body.view-ecmo .ecmo-layout {
+            gap: 2px;
+        }
+
+        body.view-ecmo .ecmo-circuit {
+            grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
         }
 
         body.view-ecmo .ecmo-gas-title {
-            font-size: clamp(1.1rem, 2.2vmin, 2.4rem);
+            font-size: clamp(2rem, 3.4vmin, 5rem);
         }
 
         body.view-ecmo .ecmo-cell .label {
-            font-size: clamp(18px, 2.2vmin, 38px);
+            font-size: min(clamp(32px, 3.4vmin, 48px), 24cqh, 32cqw);
         }
 
         body.view-ecmo .ecmo-cell .unit {
-            font-size: clamp(16px, 1.9vmin, 32px);
+            font-size: min(clamp(28px, 4.5vmin, 56px), 24cqh, 32cqw);
         }
 
         body.view-ecmo .ecmo-cell .value {
-            font-size: clamp(32px, 5.5vmin, 96px);
+            font-size: min(clamp(84px, 13vmin, 176px), 72cqh, 52cqw);
         }
 
         body.view-ecmo .ecmo-cell.ecmo-hero .value {
-            font-size: clamp(64px, 13vmin, 200px);
+            font-size: min(clamp(112px, 18vmin, 228px), 84cqh, 62cqw);
         }
 
-        body.view-ecmo .ecmo-cell.ec-gas .value {
-            font-size: clamp(28px, 4.8vmin, 80px);
+        body.view-ecmo .gas-big-value {
+            font-size: min(clamp(32px, 6.5vmin, 80px), 38cqh, 26cqw);
+        }
+
+        body.view-ecmo .gas-label {
+            font-size: min(clamp(22px, 3.3vmin, 44px), 26cqh, 18cqw);
+        }
+
+        body.view-ecmo .gas-value-unit {
+            font-size: min(clamp(20px, 3.8vmin, 40px), 22cqh, 16cqw);
+        }
+
+        body.view-ecmo .fio2-ring-inner {
+            width: 72%;
+            height: 72%;
+            font-size: min(clamp(32px, 5.5vmin, 64px), 32cqh, 22cqw);
+            gap: 0.14em;
+        }
+
+        body.view-ecmo .fio2-ring-inner .gas-big-value {
+            font-size: 1em;
+        }
+
+        body.view-ecmo .fio2-ring-inner .gas-value-unit {
+            font-size: 0.72em;
+        }
+
+        body.view-ecmo .fio2-ring {
+            --fio2-ring-size: min(90cqmin, 340px);
+        }
+
+        body.view-ecmo .flow-vertical-body {
+            gap: clamp(4px, 1vmin, 10px);
+        }
+
+        body.view-ecmo .flow-value-block .gas-big-value {
+            font-size: min(clamp(80px, 14vmin, 156px), 58cqh, 44cqw);
+        }
+
+        body.view-ecmo .flow-value-block .gas-value-unit {
+            font-size: min(clamp(22px, 3.8vmin, 44px), 20cqh, 14cqw);
+        }
+
+        body.view-ecmo .gas-vscale {
+            width: clamp(32px, 5.5vmin, 48px);
+        }
+
+        body.view-ecmo .gas-vscale-track {
+            width: clamp(13px, 2.2vmin, 20px);
+        }
+
+        body.view-ecmo .gas-scale-limit {
+            font-size: clamp(16px, 2.4vmin, 28px);
         }
 
         body.view-ecmo .ecmo-temp-half .label {
-            font-size: clamp(12px, 1.5vmin, 24px);
+            font-size: clamp(24px, 3.5vmin, 48px);
         }
 
         body.view-ecmo .ecmo-temp-half .unit {
-            font-size: clamp(11px, 1.3vmin, 22px);
+            font-size: clamp(24px, 3.5vmin, 48px);
         }
 
         body.view-ecmo .ecmo-temp-value {
-            font-size: clamp(18px, 3.2vmin, 52px) !important;
+            font-size: min(clamp(52px, 8.5vmin, 108px), 62cqh, 54cqw) !important;
         }
 
         body.view-vitals .right-panel {
             width: clamp(275px, 28vmin, 410px);
             min-width: clamp(275px, 28vmin, 410px);
             max-width: 40vw;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+        }
+
+        /* Match each vital row height to the corresponding waveform band */
+        body.view-vitals .right-panel-vitals {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        body.view-vitals .right-panel-vitals .vital-cell {
+            flex: 0 0 var(--wave-upper-band-h, 25%);
+            height: var(--wave-upper-band-h, auto);
+            min-height: 0;
+            box-sizing: border-box;
         }
 
         body.view-vitals .vital-cell {
@@ -1111,22 +1902,276 @@
         }
 
         body.view-vitals .bottom-vitals {
-            height: clamp(110px, 11vmin, 150px);
-            min-height: clamp(110px, 11vmin, 150px);
+            flex: 0 0 var(--wave-cvp-band-h, 120px);
+            height: var(--wave-cvp-band-h, 120px);
+            min-height: var(--wave-cvp-band-h, 120px);
+            max-height: var(--wave-cvp-band-h, 120px);
+        }
+
+        /* Full view vitals: grid layout + cell-height scaling (all desktop DPI / scales) */
+        body.view-full .right-panel {
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        body.view-full .right-panel-vitals .vital-cell,
+        body.view-full .bottom-item {
+            container-type: size;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        body.view-full .vital-cell {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            grid-template-rows: auto auto;
+            row-gap: 1px;
+            align-items: start;
+            padding: 3px 8px 2px;
+        }
+
+        body.view-full .vital-cell .label {
+            position: static;
+            grid-column: 1;
+            grid-row: 1;
+            justify-self: start;
+            align-self: start;
+            font-size: min(0.9rem, 18cqh, 11cqw);
+            line-height: 1;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        body.view-full .vital-cell .unit {
+            position: static;
+            grid-column: 2;
+            grid-row: 1;
+            justify-self: end;
+            align-self: start;
+            font-size: min(0.78rem, 15cqh, 10cqw);
+            line-height: 1;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        body.view-full .vital-cell .value {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            align-self: start;
+            justify-self: center;
+            font-size: min(3.5em, 72cqh);
+            line-height: 1;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        body.view-full .vital-hr .value,
+        body.view-full .vital-spo2 .value {
+            font-size: min(4.5em, 78cqh);
+        }
+
+        body.view-full .vital-cell .value-container {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            align-self: start;
+            justify-self: center;
+            max-width: 100%;
+            overflow: hidden;
+            flex-wrap: nowrap;
+            gap: 4px;
+        }
+
+        body.view-full .vital-bp .value,
+        body.view-full .vital-pap .value {
+            font-size: min(3.5em, 52cqh);
+        }
+
+        body.view-full .vital-cell .mean-value {
+            font-size: min(2em, 34cqh);
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+
+        body.view-full .bottom-item .bottom-item-header {
+            top: 4px;
+            left: 6px;
+            right: 6px;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        body.view-full .bottom-item .label {
+            font-size: min(0.9rem, 18cqh, 11cqw);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
+
+        body.view-full .bottom-item .unit {
+            font-size: min(0.78rem, 15cqh, 10cqw);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: 48%;
+            text-align: right;
+        }
+
+        body.view-full .bottom-item .value {
+            font-size: min(3.2em, 58cqh);
+            margin-top: 4px;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Laptop / mouse: larger vital labels and units */
+        @media (hover: hover) and (pointer: fine) {
+            body.view-full .vital-cell .label,
+            body.view-full .bottom-item .label {
+                font-size: min(1.2rem, 26cqh, 16cqw);
+            }
+
+            body.view-full .vital-cell .unit,
+            body.view-full .bottom-item .unit {
+                font-size: min(1.05rem, 22cqh, 14cqw);
+            }
+
+            body.view-vitals .vital-cell .label {
+                font-size: clamp(1.35rem, 2.8vmin, 2.5rem);
+            }
+
+            body.view-vitals .vital-cell .unit {
+                font-size: clamp(1.15rem, 2.3vmin, 2.05rem);
+            }
+
+            body.view-vitals .side-by-side-item .label {
+                font-size: clamp(1.2rem, 2.4vmin, 2.15rem);
+            }
+
+            body.view-vitals .side-by-side-item .unit {
+                font-size: clamp(1.05rem, 2.05vmin, 1.8rem);
+            }
+
+            body.view-vitals .bottom-item .label {
+                font-size: clamp(1.2rem, 2.35vmin, 2.1rem);
+            }
+
+            body.view-vitals .bottom-item .unit {
+                font-size: clamp(1.05rem, 2vmin, 1.8rem);
+            }
+        }
+
+        /* Full view: tighten header row on short screens (not standalone /vitals, not /full vitals) */
+        @media (max-height: 720px) {
+            body:not(.view-vitals):not(.view-full) .notes-panel {
+                height: clamp(64px, 11vh, 96px);
+                min-height: clamp(64px, 11vh, 96px);
+            }
+
+            body:not(.view-vitals):not(.view-full) .notes-content {
+                font-size: clamp(14px, 2.4vmin, 18px);
+            }
+
+            body:not(.view-vitals):not(.view-full) .gender-icon {
+                width: clamp(48px, 10vmin, 64px);
+                height: clamp(48px, 10vmin, 64px);
+            }
+
+            body:not(.view-vitals):not(.view-full) .gender-icon img {
+                width: clamp(32px, 7vmin, 44px);
+                height: clamp(44px, 9vmin, 56px);
+            }
+
+            body:not(.view-vitals):not(.view-full) .patient-data-label,
+            body:not(.view-vitals):not(.view-full) .patient-data-value,
+            body:not(.view-vitals):not(.view-full) .patient-data-unit {
+                font-size: clamp(12px, 2vmin, 14px);
+            }
+        }
+
+        /* Full view vitals on touch: extra shrink when screen is very short */
+        @media (hover: none) and (pointer: coarse) and (max-height: 720px) {
+            body.view-full .vital-cell .value {
+                font-size: min(clamp(1.4rem, 4.5vmin, 2.8rem), 72cqh);
+            }
+
+            body.view-full .vital-hr .value,
+            body.view-full .vital-spo2 .value {
+                font-size: min(clamp(1.6rem, 5vmin, 3.2rem), 78cqh);
+            }
+
+            body.view-full .vital-bp .value,
+            body.view-full .vital-pap .value {
+                font-size: min(clamp(1.35rem, 4.2vmin, 2.6rem), 52cqh);
+            }
+
+            body.view-full .vital-cell .mean-value {
+                font-size: min(clamp(0.95rem, 2.5vmin, 1.5rem), 34cqh);
+            }
+
+            body.view-full .bottom-vitals {
+                height: clamp(72px, 10vmin, 100px);
+                min-height: clamp(72px, 10vmin, 100px);
+            }
+
+            body.view-full .bottom-item .value {
+                font-size: min(clamp(1.4rem, 4vmin, 2.2rem), 58cqh);
+            }
+        }
+
+        /* Dedicated advanced-monitor routes: correct sub-panel without waiting for JS */
+        body.view-swanganz .advanced-monitor-view:not([data-device="swanganz"]),
+        body.view-picco .advanced-monitor-view:not([data-device="picco"]),
+        body.view-ecmo .advanced-monitor-view:not([data-device="ecmo"]) {
+            display: none !important;
+        }
+
+        body.view-swanganz .advanced-monitor-view[data-device="swanganz"],
+        body.view-picco .advanced-monitor-view[data-device="picco"],
+        body.view-ecmo .advanced-monitor-view[data-device="ecmo"] {
+            display: flex !important;
+        }
+
+        /* Vitals full-screen: keep waveform column sized in the flex chain */
+        body.view-vitals .panel-1,
+        body.view-vitals .hemodynamics-container,
+        body.view-vitals .hemo-content {
+            min-height: 0;
+            height: 100%;
+            align-items: stretch;
+        }
+
+        body.view-vitals .graph-area,
+        body.view-vitals .graph-container {
+            flex: 1 1 auto;
+            min-height: 0;
+            min-width: 0;
+        }
+
+        body.view-vitals #waveform-canvas {
+            min-height: 120px;
         }
 
         /* Status bar - keep this as is */
         .status-bar {
-            position: absolute;
-            bottom: 0;
-            left: 0px;
-            right: 0;
-            height: 18px;
+            flex: 0 0 auto;
+            height: calc(var(--status-bar-h) + env(safe-area-inset-bottom, 0px));
+            min-height: var(--status-bar-h);
             background-color: var(--sidebar-bg);
             border-top: 1px solid var(--panel-border);
             display: flex;
             align-items: center;
             padding: 0 15px;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
             font-size: 12px;
             justify-content: space-between;
             gap: 12px;
@@ -1405,7 +2450,7 @@
                                         <span class="label">SvO<sub>2</sub></span>
                                         <span class="unit">%</span>
                                     </div>
-                                    <span class="value" id="ecmo-svo2">75</span>
+                                    <span class="value" id="ecmo-svo2">75.0</span>
                                 </div>
                                 <div class="ecmo-cell ec-hb">
                                     <div class="ecmo-cell-top">
@@ -1419,7 +2464,7 @@
                                         <span class="label">Hct</span>
                                         <span class="unit">%</span>
                                     </div>
-                                    <span class="value" id="ecmo-hct">36</span>
+                                    <span class="value" id="ecmo-hct">37.2</span>
                                 </div>
                                 <div class="ecmo-cell ecmo-cell--temps">
                                     <div class="ecmo-temp-stack">
@@ -1443,20 +2488,40 @@
                             </div>
                         </div>
                         <div class="ecmo-gas-rail">
-                            <div class="ecmo-gas-title">Gas Blender</div>
-                            <div class="ecmo-cell ec-gas ec-fio2">
-                                <div class="ecmo-cell-top">
-                                    <span class="label">FiO<sub>2</sub></span>
-                                    <span class="unit">%</span>
-                                </div>
-                                <span class="value" id="ecmo-fio2">60</span>
+                            <div class="ecmo-gas-title">
+                                <span>GAS BLENDER</span>
                             </div>
-                            <div class="ecmo-cell ec-gas ec-sweep">
-                                <div class="ecmo-cell-top">
-                                    <span class="label"><span class="label-vdot">V</span></span>
-                                    <span class="unit">L/min</span>
+                            <div class="gas-control flow-control">
+                                <div class="gas-control-header">
+                                    <span class="gas-label">V</span>
                                 </div>
-                                <span class="value" id="ecmo-sweep">2.0</span>
+                                <div class="flow-vertical-body">
+                                    <div class="flow-value-block">
+                                        <span class="gas-big-value" id="ecmo-sweep">2.0</span>
+                                        <span class="gas-value-unit">L/min</span>
+                                    </div>
+                                    <div class="gas-vscale">
+                                        <span class="gas-scale-limit">8</span>
+                                        <div class="gas-vscale-track">
+                                            <div class="gas-vscale-fill" id="sweep-scale-fill"></div>
+                                            <div class="gas-vscale-marker" id="sweep-scale-marker"></div>
+                                        </div>
+                                        <span class="gas-scale-limit">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="gas-control fio2-control">
+                                <div class="gas-control-header">
+                                    <span class="gas-label">FiO<sub>2</sub></span>
+                                </div>
+                                <div class="fio2-ring-display">
+                                    <div class="fio2-ring">
+                                        <div class="fio2-ring-inner">
+                                            <span class="gas-big-value" id="ecmo-fio2">60</span>
+                                            <span class="gas-value-unit">%</span>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1523,8 +2588,32 @@
     </div>
 
     <script>
+        (function syncAppViewport() {
+            function update() {
+                var height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                document.documentElement.style.setProperty('--app-height', Math.round(height) + 'px');
+            }
+            update();
+            window.addEventListener('resize', update);
+            window.addEventListener('orientationchange', update);
+            document.addEventListener('fullscreenchange', update);
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', update);
+            }
+            window.addEventListener('load', update);
+        })();
+
         const VIEW_MODE = (() => {
-            const path = window.location.pathname.replace(/\/+$/, '') || '/';
+            const meta = document.querySelector('meta[name="view-mode"]');
+            const fromMeta = meta && meta.getAttribute('content');
+            if (fromMeta) return fromMeta.trim().toLowerCase();
+
+            const fromClass = Array.from(document.body.classList).find(function (c) {
+                return c.indexOf('view-') === 0;
+            });
+            if (fromClass) return fromClass.slice(5).toLowerCase();
+
+            const path = (window.location.pathname.replace(/\/+$/, '') || '/').toLowerCase();
             if (path === '/vitals') return 'vitals';
             if (path === '/swanganz') return 'swanganz';
             if (path === '/picco') return 'picco';
@@ -1567,7 +2656,10 @@
             }
         }
 
-        if (VIEW_MODE !== 'full') {
+        if (VIEW_MODE === 'full') {
+            document.body.classList.add('view-full');
+            document.title = 'V-Simulator — Full View';
+        } else {
             document.body.classList.add(`view-${VIEW_MODE}`);
             const titles = {
                 vitals: 'Vital Signs',
@@ -1577,8 +2669,6 @@
                 imaging: 'Imaging',
             };
             document.title = `V-Simulator — ${titles[VIEW_MODE] || VIEW_MODE}`;
-        } else {
-            document.title = 'V-Simulator — Full View';
         }
 
         if (DEDICATED_ADVANCED_MONITOR_VIEW) {
@@ -2288,6 +3378,14 @@
                 },
             ];
 
+            function computeWaveformBandLayout(height) {
+                const upperCount = TRACES.length - 1;
+                const bottomH = Math.min(CVP_BAND_HEIGHT_PX, Math.max(60, height * 0.28));
+                const upperH = Math.max(1, height - bottomH);
+                const upperBandH = upperH / upperCount;
+                return { upperCount, bottomH, upperH, upperBandH };
+            }
+
             function WaveformMonitor(canvas) {
                 this.canvas = canvas;
                 this.ctx = canvas.getContext('2d');
@@ -2322,11 +3420,23 @@
                     ecgProfile: this.ecgProfile,
                 });
 
+                this.syncVitalsBandLayout = () => {
+                    if (VIEW_MODE !== 'vitals' || this.height < 2) return;
+                    const hemo = canvas.closest('.hemo-content');
+                    if (!hemo) return;
+                    const bands = computeWaveformBandLayout(this.height);
+                    hemo.style.setProperty('--wave-upper-band-h', `${bands.upperBandH}px`);
+                    hemo.style.setProperty('--wave-cvp-band-h', `${bands.bottomH}px`);
+                };
+
                 this.resize = () => {
                     const rect = canvas.getBoundingClientRect();
                     const w = Math.max(2, Math.floor(rect.width));
                     const h = Math.max(2, Math.floor(rect.height));
-                    if (w === this.width && h === this.height && canvas.width > 1) return;
+                    if (w === this.width && h === this.height && canvas.width > 1) {
+                        this.syncVitalsBandLayout();
+                        return;
+                    }
 
                     this.width = w;
                     this.height = h;
@@ -2336,6 +3446,7 @@
                     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
                     this.timePerPixel = VISIBLE_SECONDS / w;
                     this.prefill();
+                    this.syncVitalsBandLayout();
                 };
 
                 this.sampleTraceAtTime = (trace, t) => {
@@ -2412,10 +3523,7 @@
                     ctx.fillStyle = BG;
                     ctx.fillRect(0, 0, width, height);
 
-                    const upperCount = TRACES.length - 1;
-                    const bottomH = Math.min(CVP_BAND_HEIGHT_PX, Math.max(60, height * 0.28));
-                    const upperH = Math.max(1, height - bottomH);
-                    const upperBandH = upperH / upperCount;
+                    const { bottomH, upperH, upperBandH } = computeWaveformBandLayout(height);
 
                     TRACES.forEach((trace, idx) => {
                         const buffer = buffers[idx];
@@ -2525,8 +3633,12 @@
                 };
 
                 this.resizeObserver = new ResizeObserver(() => this.resize());
-                this.resizeObserver.observe(canvas);
+                const resizeTarget = canvas.closest('.graph-container') || canvas.parentElement || canvas;
+                this.resizeObserver.observe(resizeTarget);
                 this.resize();
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => this.resize());
+                });
                 requestAnimationFrame((t) => this.tick(t));
             }
 
@@ -2718,14 +3830,14 @@
         };
 
         const ECMO_ONE_DECIMAL_PARAMS = new Set([
-            'ECMO_SWEEP', 'ECMO_HB', 'ECMO_T_PRE', 'ECMO_T_POST',
+            'ECMO_SWEEP', 'ECMO_HB', 'ECMO_SVO2', 'ECMO_HCT', 'ECMO_T_PRE', 'ECMO_T_POST',
         ]);
 
         const ECMO_TWO_DECIMAL_PARAMS = new Set(['ECMO_FLOW']);
 
         function highlightECMOCell(element) {
             if (!element) return;
-            const cell = element.closest('.ecmo-cell, .ecmo-temp-half');
+            const cell = element.closest('.ecmo-cell, .ecmo-temp-half, .gas-control');
             if (!cell) return;
             cell.classList.add('highlight');
             setTimeout(() => cell.classList.remove('highlight'), 500);
@@ -2737,7 +3849,35 @@
             if (Number.isNaN(numericValue)) return '-----';
             if (ECMO_TWO_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(2);
             if (ECMO_ONE_DECIMAL_PARAMS.has(param)) return numericValue.toFixed(1);
+            if (param === 'ECMO_RPM') return (Math.round(numericValue / 5) * 5).toString();
             return Math.round(numericValue).toString();
+        }
+
+        const GAS_FLOW_MAX_L_MIN = 8;
+
+        function updateGasBlenderVisuals(fio2, sweep) {
+            if (fio2 !== null && fio2 !== undefined) {
+                const oxygenPercent = Math.max(21, Math.min(100, parseFloat(fio2)));
+                if (!Number.isNaN(oxygenPercent)) {
+                    const percentage = ((oxygenPercent - 21) / (100 - 21)) * 100;
+                    const ring = document.querySelector('.fio2-ring');
+                    if (ring) {
+                        ring.style.background =
+                            `conic-gradient(#28ad37 0% ${percentage}%, #cfd8cf ${percentage}% 100%)`;
+                    }
+                }
+            }
+
+            if (sweep !== null && sweep !== undefined) {
+                const flow = Math.max(0, Math.min(GAS_FLOW_MAX_L_MIN, parseFloat(sweep)));
+                if (!Number.isNaN(flow)) {
+                    const flowPercent = (flow / GAS_FLOW_MAX_L_MIN) * 100;
+                    const fill = document.getElementById('sweep-scale-fill');
+                    const marker = document.getElementById('sweep-scale-marker');
+                    if (fill) fill.style.height = `${flowPercent}%`;
+                    if (marker) marker.style.bottom = `${flowPercent}%`;
+                }
+            }
         }
 
         function updateECMOParameter(param, value) {
@@ -2748,7 +3888,20 @@
                 element.textContent = formatECMOValue(param, value);
                 highlightECMOCell(element);
             }
+
+            if (param === 'ECMO_FIO2') {
+                updateGasBlenderVisuals(value, document.getElementById('ecmo-sweep')?.textContent);
+            }
+
+            if (param === 'ECMO_SWEEP') {
+                updateGasBlenderVisuals(document.getElementById('ecmo-fio2')?.textContent, value);
+            }
         }
+
+        updateGasBlenderVisuals(
+            document.getElementById('ecmo-fio2')?.textContent,
+            document.getElementById('ecmo-sweep')?.textContent
+        );
 
         function updateECMOFromPayload(data) {
             ECMO_PARAMS.forEach((param) => {
@@ -2810,6 +3963,9 @@
         const waveformCanvas = document.getElementById('waveform-canvas');
         if (waveformCanvas) {
             waveformMonitor = new WaveformMonitor(waveformCanvas);
+            window.addEventListener('load', () => {
+                if (waveformMonitor) waveformMonitor.resize();
+            });
             const hrEl = document.getElementById('hr-value');
             const spo2El = document.getElementById('spo2-value');
             if (hrEl) {
@@ -2925,7 +4081,7 @@
             if (data.PAWP !== undefined) updatePAWP(parseFloat(data.PAWP));
             if (data.catheter_profile !== undefined) updateCatheterProfile(data.catheter_profile);
             if (data.ecg_profile !== undefined) updateEcgProfile(data.ecg_profile);
-            if (data.advanced_monitor_device !== undefined) {
+            if (data.advanced_monitor_device !== undefined && !DEDICATED_ADVANCED_MONITOR_VIEW) {
                 updateAdvancedMonitorDevice(data.advanced_monitor_device);
             }
 
@@ -2964,7 +4120,7 @@
             if (data.PAWP !== undefined) updatePAWP(data.PAWP);
             if (data.catheter_profile !== undefined) updateCatheterProfile(data.catheter_profile);
             if (data.ecg_profile !== undefined) updateEcgProfile(data.ecg_profile);
-            if (data.advanced_monitor_device !== undefined) {
+            if (data.advanced_monitor_device !== undefined && !DEDICATED_ADVANCED_MONITOR_VIEW) {
                 updateAdvancedMonitorDevice(data.advanced_monitor_device);
             }
 
@@ -3064,11 +4220,9 @@
 
         function toggleFullScreen() {
             if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen().catch(() => {});
-            } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                }
+                document.documentElement.requestFullscreen().catch(function () {});
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen();
             }
         }
     </script>

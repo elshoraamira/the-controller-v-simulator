@@ -14,8 +14,8 @@ ECMO_PARAMS = (
     "ECMO_HCT",
     "ECMO_T_PRE",
     "ECMO_T_POST",
-    "ECMO_FIO2",
     "ECMO_SWEEP",
+    "ECMO_FIO2",
 )
 
 ECMO_PARAM_UNITS = (
@@ -30,8 +30,8 @@ ECMO_PARAM_UNITS = (
     ("ECMO_HCT", "%"),
     ("ECMO_T_PRE", "°C"),
     ("ECMO_T_POST", "°C"),
-    ("ECMO_FIO2", "%"),
     ("ECMO_SWEEP", "L/min"),
+    ("ECMO_FIO2", "%"),
 )
 
 ECMO_CONTROL_LABELS = {
@@ -58,12 +58,12 @@ ECMO_DEFAULTS = {
     "ECMO_DP": 40,
     "ECMO_P_INT": 220,
     "ECMO_HB": 12.0,
-    "ECMO_SVO2": 75,
-    "ECMO_HCT": 36,
+    "ECMO_SVO2": 75.0,
+    "ECMO_HCT": 37.2,
     "ECMO_T_PRE": 36.5,
     "ECMO_T_POST": 37.0,
-    "ECMO_FIO2": 60,
     "ECMO_SWEEP": 2.0,
+    "ECMO_FIO2": 60,
 }
 
 ECMO_PARAM_RANGES = {
@@ -79,13 +79,15 @@ ECMO_PARAM_RANGES = {
     "ECMO_T_PRE": (30, 42),
     "ECMO_T_POST": (30, 42),
     "ECMO_FIO2": (21, 100),
-    "ECMO_SWEEP": (0, 15),
+    "ECMO_SWEEP": (0, 8),
 }
 
 ECMO_SLIDER_SCALE = {
     "ECMO_FLOW": 100,
     "ECMO_SWEEP": 10,
     "ECMO_HB": 10,
+    "ECMO_SVO2": 10,
+    "ECMO_HCT": 10,
     "ECMO_T_PRE": 10,
     "ECMO_T_POST": 10,
 }
@@ -94,8 +96,14 @@ ECMO_DECIMAL_PARAMS = {
     "ECMO_FLOW": 2,
     "ECMO_SWEEP": 1,
     "ECMO_HB": 1,
+    "ECMO_SVO2": 1,
+    "ECMO_HCT": 1,
     "ECMO_T_PRE": 1,
     "ECMO_T_POST": 1,
+}
+
+ECMO_STEP_PARAMS = {
+    "ECMO_RPM": 5,
 }
 
 ECMO_TWO_DECIMAL_PARAMS = frozenset({"ECMO_FLOW"})
@@ -152,3 +160,11 @@ def calculate_ecmo_dp(params):
     if p_int is None or p_art is None:
         return None
     return int(round(p_int - p_art))
+
+
+def calculate_ecmo_hct(params):
+    """Hct (%) = Hb (g/dL) × 3.1."""
+    hb = _as_float(params.get("ECMO_HB"))
+    if hb is None:
+        return None
+    return round(hb * 3.1, 1)
