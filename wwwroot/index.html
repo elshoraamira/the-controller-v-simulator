@@ -757,7 +757,7 @@
                 width: 72%;
                 height: 72%;
                 font-size: clamp(1.2rem, 10cqw, 2.1rem);
-                gap: 0.12em;
+                gap: 0.02em;
             }
 
             body.view-full .panel-2 .fio2-ring-inner .gas-big-value {
@@ -777,7 +777,7 @@
             }
 
             body.view-full .panel-2 .fio2-ring {
-                --fio2-ring-size: min(96cqmin, 180px);
+                --fio2-ring-size: 100cqmin;
             }
 
             body.view-full .panel-2 .flow-vertical-body {
@@ -862,24 +862,43 @@
             }
 
             body.view-full .panel-2 .ecmo-gas-title {
-                font-size: min(1.2rem, 12cqh, 8cqw);
-                padding: 8px 12px 6px;
+                font-size: min(1.7rem, 18cqh, 14cqw);
+                padding: 8px 10px 6px;
             }
 
             body.view-full .panel-2 .ecmo-cell .label {
-                font-size: min(1.2rem, 18cqh, 24cqw);
+                font-size: min(1.15rem, 20cqh, 28cqw);
+                line-height: 1.25;
+                overflow: visible;
+                text-overflow: clip;
+                white-space: nowrap;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .label sub {
+                font-size: 0.7em;
+                line-height: 0;
+                vertical-align: baseline;
+                position: relative;
+                bottom: -0.12em;
             }
 
             body.view-full .panel-2 .ecmo-cell .unit {
-                font-size: min(1rem, 15cqh, 20cqw);
+                font-size: min(0.78rem, 12cqh, 15cqw);
+                flex-shrink: 1;
+                min-width: 0;
+            }
+
+            body.view-full .panel-2 .ecmo-grid-row--pressures .ecmo-cell-top {
+                gap: 1px;
+                align-items: baseline;
             }
 
             body.view-full .panel-2 .ecmo-cell .value {
-                font-size: min(2.85rem, 42cqh, 28cqw);
+                font-size: min(4.5rem, 64cqh, 46cqw);
             }
 
             body.view-full .panel-2 .ecmo-cell.ecmo-hero .value {
-                font-size: min(4.25rem, 62cqh, 36cqw);
+                font-size: min(3rem, 82cqh, 52cqw);
             }
 
             body.view-full .panel-2 .gas-big-value {
@@ -898,7 +917,7 @@
                 width: 72%;
                 height: 72%;
                 font-size: clamp(1.15rem, 10cqw, 2rem);
-                gap: 0.12em;
+                gap: 0.02em;
             }
 
             body.view-full .panel-2 .fio2-ring-inner .gas-big-value {
@@ -918,7 +937,7 @@
             }
 
             body.view-full .panel-2 .fio2-ring {
-                --fio2-ring-size: min(94cqmin, 160px);
+                --fio2-ring-size: 100cqmin;
             }
 
             body.view-full .panel-2 .flow-vertical-body {
@@ -946,12 +965,22 @@
 
             body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .label,
             body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .unit {
-                font-size: min(0.68rem, 22cqh, 18cqw);
-                line-height: 1;
+                /* Floor in rem — cqh/cqw alone collapses in the split temp cell */
+                font-size: clamp(0.95rem, 38cqh, 1.2rem);
+                line-height: 1.15;
+                overflow: visible;
+            }
+
+            body.view-full .panel-2 .ecmo-cell .ecmo-temp-half .label sub {
+                font-size: 0.72em;
+                line-height: 0;
+                vertical-align: baseline;
+                position: relative;
+                bottom: -0.1em;
             }
 
             body.view-full .panel-2 .ecmo-temp-value {
-                font-size: min(1.15rem, 48cqh, 36cqw) !important;
+                font-size: min(1.5rem, 58cqh, 44cqw) !important;
                 line-height: 1;
                 overflow: hidden;
             }
@@ -1361,7 +1390,7 @@
             flex-direction: row;
             align-items: center;
             justify-content: center;
-            gap: 0.12em;
+            gap: 0.02em;
             flex-shrink: 0;
             white-space: nowrap;
             font-size: clamp(1.2rem, 10cqw, 2.2rem);
@@ -1578,7 +1607,7 @@
                 width: 72%;
                 height: 72%;
                 font-size: clamp(1.15rem, 10cqw, 1.9rem);
-                gap: 0.12em;
+                gap: 0.02em;
             }
 
             .fio2-ring-inner .gas-big-value {
@@ -1746,7 +1775,7 @@
             width: 72%;
             height: 72%;
             font-size: min(clamp(32px, 5.5vmin, 64px), 32cqh, 22cqw);
-            gap: 0.14em;
+            gap: 0.02em;
         }
 
         body.view-ecmo .fio2-ring-inner .gas-big-value {
@@ -1914,6 +1943,25 @@
             min-width: 0;
         }
 
+        /* /full: grow FiO2 ring in the space below the label; keep 100% text size */
+        body.view-full .panel-2 .fio2-control {
+            padding: 2px;
+            gap: 2px;
+        }
+
+        body.view-full .panel-2 .fio2-control .gas-control-header {
+            position: static;
+            flex-shrink: 0;
+        }
+
+        body.view-full .panel-2 .fio2-ring-display {
+            padding: 2px;
+        }
+
+        body.view-full .panel-2 .fio2-ring {
+            --fio2-ring-size: 100cqmin;
+        }
+
         body.view-full .right-panel-vitals .vital-cell,
         body.view-full .bottom-item {
             container-type: size;
@@ -2070,6 +2118,161 @@
             }
         }
 
+        /*
+         * iPad / touch ONLY — do not touch laptop vitals typography.
+         * /full: scale BP/PAP to cell width so values never clip.
+         * /vitals: slightly larger labels/units/values for standalone use.
+         */
+        @media (hover: none) and (pointer: coarse) {
+            body.view-full .right-panel {
+                width: clamp(200px, 26vw, 280px);
+                min-width: 0;
+                flex-shrink: 1;
+            }
+
+            /* Lock value rows to the same band heights as the waveform canvas */
+            body.view-full .right-panel-vitals {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            body.view-full .right-panel-vitals .vital-cell {
+                flex: 0 0 var(--wave-upper-band-h, 25%);
+                height: var(--wave-upper-band-h, auto);
+                min-height: 0;
+                max-height: var(--wave-upper-band-h, none);
+                box-sizing: border-box;
+            }
+
+            body.view-full .bottom-vitals {
+                flex: 0 0 var(--wave-cvp-band-h, 120px);
+                height: var(--wave-cvp-band-h, 120px);
+                min-height: var(--wave-cvp-band-h, 120px);
+                max-height: var(--wave-cvp-band-h, 120px);
+            }
+
+            body.view-full .vital-cell {
+                grid-template-rows: auto minmax(0, 1fr);
+                row-gap: 3px;
+                align-items: stretch;
+            }
+
+            body.view-full .vital-cell .label,
+            body.view-full .bottom-item .label {
+                font-size: min(1.05rem, 20cqh, 13cqw);
+                line-height: 1.2;
+                z-index: 2;
+                overflow: visible;
+            }
+
+            /* Keep SpO₂ subscript above the large value */
+            body.view-full .vital-spo2 .label {
+                line-height: 1.35;
+                padding-bottom: 2px;
+                min-height: 1.35em;
+            }
+
+            body.view-full .vital-cell .unit,
+            body.view-full .bottom-item .unit {
+                font-size: min(0.92rem, 17cqh, 12cqw);
+                z-index: 2;
+            }
+
+            body.view-full .vital-cell .value {
+                font-size: min(3.5em, 68cqh, 42cqw);
+                align-self: center;
+                max-height: 100%;
+            }
+
+            body.view-full .vital-hr .value,
+            body.view-full .vital-spo2 .value {
+                font-size: min(4.1em, 70cqh, 44cqw);
+            }
+
+            body.view-full .vital-spo2 .value {
+                /* Extra clearance under the SpO₂ label row */
+                margin-top: 0.08em;
+            }
+
+            body.view-full .vital-cell .value-container {
+                align-self: center;
+                max-height: 100%;
+            }
+
+            body.view-full .vital-bp .value,
+            body.view-full .vital-pap .value {
+                font-size: min(2.7em, 46cqh, 26cqw);
+            }
+
+            body.view-full .vital-cell .mean-value {
+                font-size: min(1.55em, 28cqh, 15cqw);
+            }
+
+            body.view-full .bottom-item .value {
+                font-size: min(3.2em, 58cqh, 36cqw);
+            }
+
+            body.view-vitals .vital-cell .label {
+                font-size: clamp(1.25rem, 2.5vmin, 2.35rem);
+            }
+
+            body.view-vitals .vital-cell .unit {
+                font-size: clamp(1.05rem, 2.05vmin, 1.85rem);
+            }
+
+            body.view-vitals .vital-cell .value {
+                font-size: clamp(2.8rem, 9.2vmin, 7.25rem);
+            }
+
+            body.view-vitals .vital-hr .value,
+            body.view-vitals .vital-spo2 .value {
+                font-size: clamp(3.2rem, 10.5vmin, 8.25rem);
+            }
+
+            body.view-vitals .vital-spo2 .label {
+                line-height: 1.35;
+                z-index: 2;
+            }
+
+            body.view-vitals .vital-cell .mean-value {
+                font-size: clamp(1.4rem, 4.5vmin, 3.1rem);
+            }
+
+            body.view-vitals .vital-bp .value {
+                font-size: clamp(2.55rem, 8.1vmin, 6.6rem);
+            }
+
+            body.view-vitals .vital-bp .mean-value {
+                font-size: clamp(1.3rem, 4.1vmin, 2.85rem);
+            }
+
+            body.view-vitals .side-by-side-item .label {
+                font-size: clamp(1.1rem, 2.15vmin, 1.95rem);
+            }
+
+            body.view-vitals .side-by-side-item .unit {
+                font-size: clamp(0.95rem, 1.8vmin, 1.6rem);
+            }
+
+            body.view-vitals .side-by-side-item .value {
+                font-size: clamp(1.75rem, 6.2vmin, 4.25rem);
+            }
+
+            body.view-vitals .bottom-item .label {
+                font-size: clamp(1.1rem, 2.1vmin, 1.9rem);
+            }
+
+            body.view-vitals .bottom-item .unit {
+                font-size: clamp(0.95rem, 1.75vmin, 1.55rem);
+            }
+
+            body.view-vitals .bottom-item .value {
+                font-size: clamp(2.3rem, 7.8vmin, 4.2rem);
+            }
+        }
+
         /* Full view: tighten header row on short screens (not standalone /vitals, not /full vitals) */
         @media (max-height: 720px) {
             body:not(.view-vitals):not(.view-full) .notes-panel {
@@ -2101,30 +2304,25 @@
         /* Full view vitals on touch: extra shrink when screen is very short */
         @media (hover: none) and (pointer: coarse) and (max-height: 720px) {
             body.view-full .vital-cell .value {
-                font-size: min(clamp(1.4rem, 4.5vmin, 2.8rem), 72cqh);
+                font-size: min(clamp(1.4rem, 4.5vmin, 2.8rem), 72cqh, 42cqw);
             }
 
             body.view-full .vital-hr .value,
             body.view-full .vital-spo2 .value {
-                font-size: min(clamp(1.6rem, 5vmin, 3.2rem), 78cqh);
+                font-size: min(clamp(1.6rem, 5vmin, 3.2rem), 78cqh, 48cqw);
             }
 
             body.view-full .vital-bp .value,
             body.view-full .vital-pap .value {
-                font-size: min(clamp(1.35rem, 4.2vmin, 2.6rem), 52cqh);
+                font-size: min(clamp(1.25rem, 3.8vmin, 2.35rem), 46cqh, 24cqw);
             }
 
             body.view-full .vital-cell .mean-value {
-                font-size: min(clamp(0.95rem, 2.5vmin, 1.5rem), 34cqh);
-            }
-
-            body.view-full .bottom-vitals {
-                height: clamp(72px, 10vmin, 100px);
-                min-height: clamp(72px, 10vmin, 100px);
+                font-size: min(clamp(0.9rem, 2.3vmin, 1.4rem), 28cqh, 14cqw);
             }
 
             body.view-full .bottom-item .value {
-                font-size: min(clamp(1.4rem, 4vmin, 2.2rem), 58cqh);
+                font-size: min(clamp(1.4rem, 4vmin, 2.2rem), 58cqh, 36cqw);
             }
         }
 
@@ -3421,7 +3619,7 @@
                 });
 
                 this.syncVitalsBandLayout = () => {
-                    if (VIEW_MODE !== 'vitals' || this.height < 2) return;
+                    if ((VIEW_MODE !== 'vitals' && VIEW_MODE !== 'full') || this.height < 2) return;
                     const hemo = canvas.closest('.hemo-content');
                     if (!hemo) return;
                     const bands = computeWaveformBandLayout(this.height);
