@@ -454,7 +454,7 @@ class Simulator(QMainWindow):
     PARAM_ALLOWED_MIN_OVERRIDES = {
         "HR": 0,
         "SpO2": 0,
-        "BP_S": 40,
+        "BP_S": 30,
         "BP_D": 20,
         "PAP_S": 2,
         "PAP_D": 0,

@@ -69,10 +69,10 @@ ECMO_DEFAULTS = {
 ECMO_PARAM_RANGES = {
     "ECMO_FLOW": (0, 8),
     "ECMO_RPM": (0, 5000),
-    "ECMO_P_VEN": (-120, 0),
+    "ECMO_P_VEN": (-200, 0),
     "ECMO_P_ART": (0, 400),
     "ECMO_DP": (0, 300),
-    "ECMO_P_INT": (0, 300),
+    "ECMO_P_INT": (0, 400),
     "ECMO_HB": (0, 20),
     "ECMO_SVO2": (0, 100),
     "ECMO_HCT": (0, 60),
